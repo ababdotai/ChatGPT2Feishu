@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; require-trusted-types-for 'script'">
+<title>合成对话 · 新版操作行回归</title>
+<style>
+  main { max-width: 760px; margin: auto; }
+  [data-talvt-turn-state] { display: flex; flex-direction: column; gap: 8px; margin: 20px; }
+  [data-markdown-copy] > [data-markdown-copy] { display: flex; flex-wrap: wrap; align-items: center; }
+  .cm-content { white-space: pre; }
+</style>
+<!-- 只模拟结构。没有旧版角色、article、section、toolbar、data-testid 或 markdown 类。 -->
+<main>
+  <div data-virtualized-turn><div data-turn-key><div data-talvt-turn-state>
+    <div data-turn-transcript>
+      <div class="group/user-message">USER_A<button aria-label="复制"></button></div>
+      <div data-turn-response>
+        <div data-final-response data-chatgpt-assistant-response>
+          <h4 class="sr-only">ASSISTANT_HEADING</h4>
+          <div data-response-body><div data-response-annotation-target><div data-markdown-text-style>
+            <h2>Alpha</h2>
+            <p class="markdown-prose-text">公式 <span class="katex"><math><semantics><msup><mi>x</mi><mn>2</mn></msup><annotation encoding="application/x-tex">x^2</annotation></semantics></math><span aria-hidden="true">DUPLICATE</span></span></p>
+            <div data-chatgpt-copy-code><div data-code-block data-markdown-copy data-language="python">
+              <div data-markdown-copy><span>Python</span><div data-code-block-controls role="group">
+                <button>自动换行</button><button>复制代码</button><button>运行代码</button>
+              </div></div>
+              <div aria-hidden="true"><div data-editor-search-surface><div class="cm-editor"><div class="cm-gutters">123</div>
+                <div class="cm-content" data-language="python"><div class="cm-line">def f(n):</div><div class="cm-line"><br></div><div class="cm-line">    <span>return</span> n + 1</div></div>
+              </div></div></div>
+            </div></div>
+            <div class="group/app-widget" data-chatgpt-mermaid-preview>
+              <div data-code-block-preview-pane><div data-mermaid-render-status="success">
+                <svg width="170" height="50" viewBox="0 0 170 50" aria-roledescription="flowchart-v2">
+                  <defs><filter id="s"><feDropShadow dx="1" dy="1" stdDeviation="2"/></filter></defs>
+                  <style>.bar{fill:#def}</style>
+                  <g class="node"><rect class="bar" width="160" height="40" filter="url(#s)"/>
+                  <text x="10" y="26"><tspan><tspan>处理样本</tspan></tspan></text></g>
+                </svg>
+              </div></div>
+              <button>图表选项</button><button>展开图表</button>
+            </div>
+          </div></div></div>
+        </div>
+      </div>
+    </div>
+    <span></span>
+    <div data-markdown-copy><div data-markdown-copy id="rowA">
+      <button aria-label="复制"></button><button>反馈</button><button>朗读</button><button>分享</button><button>更多操作</button>
+    </div></div>
+  </div></div></div>
+  <div data-virtualized-turn><div data-turn-key><div data-talvt-turn-state>
+    <div data-turn-transcript>
+      <div>USER_B<button aria-label="Copy"></button></div>
+      <div data-turn-response><div data-final-response data-chatgpt-assistant-response>
+        <div data-response-body><div data-markdown-text-style><p>Beta</p></div></div>
+      </div></div>
+    </div>
+    <span></span>
+    <div data-markdown-copy><div data-markdown-copy id="rowB">
+      <button aria-label="Copy"></button><button>Feedback</button><button>Read</button><button>Share</button><button>More</button>
+    </div></div>
+  </div></div></div>
+  <div data-talvt-turn-state>
+    <div data-turn-transcript><div data-response-body>USER_ONLY</div></div>
+    <div data-markdown-copy><div data-markdown-copy><button>复制</button><button>编辑</button></div></div>
+  </div>
+</main>
+</html>

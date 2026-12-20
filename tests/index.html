@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChatGPT2Feishu · 离线演示</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f1f5fc;font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#1a2436}
+  header,main{max-width:1220px;margin:auto;padding:0 32px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:24px 18px}
+  h1{display:flex;align-items:center;gap:10px;font-size:21px;margin:0;letter-spacing:-.6px}
+  header span{color:#58677d;font-size:13px}
+  #thread{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}
+  article,aside{background:white;border:1px solid #e2e6e5;padding:22px 26px;border-radius:18px;min-width:0;margin-bottom:14px}
+  .actions{display:flex;align-items:center;gap:2px;color:#414444;margin-top:10px}
+  .actions>button{background:none;border:0;width:30px;height:32px;display:grid;place-items:center;color:#777;padding:0}
+  .actions svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  h2{font-size:18px;margin:0 0 12px}
+  p{margin:8px 0}
+  code,pre{font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+  pre{padding:12px 16px;background:#f4f6f6;border-radius:9px}
+  .katex-display,aside div:has(>img:only-child){display:block;text-align:center;margin:18px auto}
+  math{font-size:20px}
+  .math-visual{display:none}
+  img{vertical-align:middle;max-width:100%;object-fit:contain}
+  .formats{display:block;color:#165ed4;font-size:13px;letter-spacing:.02em;margin-bottom:16px}
+  aside details{cursor:pointer}
+  .preview{overflow-wrap:anywhere}
+  #fixture{position:absolute;left:-5000px;top:0;width:550px}
+  .mermaid{display:flex;justify-content:center}
+  @media(prefers-color-scheme:dark){
+    body{color:#eee;background:#111722}
+    article,aside{border-color:#333d4e;background:#1a2231}
+    .actions{color:#efefef}
+    .actions>button,header span{color:#bbb}
+    pre{background:#111a27}
+    .formats{color:#7adbcf}
+  }
+  @media(max-width:900px){#thread{grid-template-columns:1fr}main,header{padding-inline:14px}header{display:block}}
+</style>
+<header><h1><img src="../docs/brand/logo.svg" alt="" width="42" height="42">ChatGPT2Feishu</h1><span>离线演示 · 点击回复下方的按钮预览结果，不写入系统剪贴板。</span></header>
+<main>
+  <div id="thread">
+    <article data-testid="conversation-turn-1">
+      <div data-message-author-role="assistant" id="first"><h2>从一组观测值求均值</h2><p>用 <span class="katex"><span class="katex-mathml"><math><semantics><msub><mi>x</mi><mi>i</mi></msub><annotation encoding="application/x-tex">x_i</annotation></semantics></math></span><span class="katex-html math-visual" aria-hidden="true">xi</span></span> 表示第 <span class="katex"><math><semantics><mrow><mi>i</mi></mrow><annotation encoding="application/x-tex">i</annotation></semantics></math></span> 次观测。将 <span class="katex"><math><semantics><mrow><mi>n</mi></mrow><annotation encoding="application/x-tex">n</annotation></semantics></math></span> 个观测值相加，再除以样本数，得到均值 <span class="katex"><math><semantics><mrow><mover accent="true"><mi>x</mi><mo>ˉ</mo></mover></mrow><annotation encoding="application/x-tex">\bar{x}</annotation></semantics></math></span>。</p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math display="block"><semantics><mrow><mover accent="true"><mi>x</mi><mo>¯</mo></mover><mo>=</mo><mfrac><mn>1</mn><mi>n</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msub><mi>x</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\bar{x}=\frac{1}{n}\sum_{i=1}^n x_i</annotation></semantics></math></span><span class="katex-html math-visual" aria-hidden="true">重复文本</span></span></span><pre><code class="language-python">def mean(values):
+    return sum(values) / len(values)</code></pre></div>
+      <div class="actions" role="toolbar"><button disabled data-testid="copy-turn-action-button" aria-label="模拟复制"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="13" height="14" rx="3"/><path d="M8 7V6a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3"/></svg></button><button disabled aria-label="模拟赞"><svg viewBox="0 0 24 24"><path d="M7 10l4-7q4 0 2 6h6q3 0 1 6l-2 5H7zM7 10H3v10h4"/></svg></button><button disabled aria-label="模拟踩"><svg viewBox="0 0 24 24"><path d="M17 14l-4 7q-4 0-2-6H5q-3 0-1-6l2-5h11zM17 14h4V4h-4"/></svg></button><button disabled aria-label="模拟朗读"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q3 4 0 8M19 5q5 7 0 14"/></svg></button><button disabled aria-label="模拟分享"><svg viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 13v5q0 3 3 3h10q3 0 3-3v-5"/></svg></button><button disabled aria-label="模拟更多"><svg viewBox="0 0 24 24"><path d="M5 12h1m5 0h1m5 0h1"/></svg></button></div>
+    </article>
+    <aside>
+      <strong class="formats">等待复制</strong>
+      <div class="preview">这里显示浏览器生成的内容。飞书可能使用不同的粘贴规则。</div>
+      <details hidden><summary>查看纯文本回退</summary><pre class="plain"></pre></details>
+    </aside>
+    <article data-testid="conversation-turn-2">
+      <div data-message-author-role="assistant" id="second"><h2>数据处理流程</h2><p>图表有可恢复的 Mermaid 源码。</p><div class="mermaid" data-mermaid-source="flowchart LR&#10;    A[采样] --> B[求均值]"><svg width="280" height="70" viewBox="0 0 280 70" xmlns="http://www.w3.org/2000/svg"><style>.step{fill:#e3f4ef;stroke:#5b9d8a}.label{font-size:15px;text-anchor:middle;fill:#165445}</style><rect class="step" width="102" height="44" x="3" y="13" rx="8"/><rect class="step" width="102" height="44" x="175" y="13" rx="8"/><path d="M105 35H173m-8-5 8 5-8 5" stroke="#598979" fill="none" stroke-width="2"/><text class="label" x="54" y="41">采样</text><text class="label" x="226" y="41">求均值</text></svg></div></div>
+      <div class="actions" role="toolbar"><button disabled data-testid="copy-turn-action-button" aria-label="模拟复制"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="13" height="14" rx="3"/><path d="M8 7V6a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3"/></svg></button><button disabled aria-label="模拟更多">•••</button></div>
+    </article>
+    <aside>
+      <strong class="formats">等待复制</strong>
+      <div class="preview">这里显示浏览器生成的内容。飞书可能使用不同的粘贴规则。</div>
+      <details hidden><summary>查看纯文本回退</summary><pre class="plain"></pre></details>
+    </aside>
+  </div>
+</main>
+<div id="fixture"></div>
+<script src="mock.js"></script>
+<script src="../extension/raster.js"></script>
+<script src="../extension/convert.js"></script>
+<script src="../extension/mermaid.js"></script>
+<script src="../extension/content.js"></script>
+<script src="suite.js"></script>
+</html>

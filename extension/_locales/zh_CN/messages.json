@@ -1,0 +1,8 @@
+{
+  "extensionName": {
+    "message": "ChatGPT2Feishu · 复制到飞书或 Markdown"
+  },
+  "extensionDescription": {
+    "message": "把 ChatGPT 回答复制到飞书文档，或保存为 Markdown。保留正文结构、表格和代码缩进，尽量保留 TeX 公式与 Mermaid 源码。全部在本地处理。"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "extensionName": {
+    "message": "ChatGPT2Feishu · Copy to Feishu or Markdown"
+  },
+  "extensionDescription": {
+    "message": "Copy ChatGPT replies into Feishu Docs or Markdown. Keep tables, code, TeX and Mermaid source when available. Works locally."
+  }
+}

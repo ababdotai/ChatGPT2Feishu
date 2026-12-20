@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">ChatGPT2Feishu</title>
+  <defs>
+    <linearGradient id="sky" x1=".1" y1=".78" x2="1" y2=".3">
+      <stop stop-color="#1754ef"/>
+      <stop offset=".5" stop-color="#187bff"/>
+      <stop offset="1" stop-color="#00b5ff"/>
+    </linearGradient>
+    <linearGradient id="jade" x1="0" y1="0" x2=".86" y2=".95">
+      <stop stop-color="#28e3bd"/>
+      <stop offset=".56" stop-color="#04c6a8"/>
+      <stop offset="1" stop-color="#01a6a6"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="1" y1="0" x2="0" y2="1">
+      <stop stop-color="#0b79ff"/>
+      <stop offset="1" stop-color="#2339db"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#jade)" d="M7 29Q6 24 12 24C41 24 59 30 75 56L45 91C22 80 13 57 7 29Z"/>
+  <path fill="#0085b7" opacity=".33" d="M36 80C46 69 55 53 61 39L70 54L49 81Z"/>
+  <path fill="url(#sky)" d="M7 92C62 85 51 19 118 18Q124 18 121 23Q111 37 104 57C94 85 66 94 34 96H8Q2 95 7 92Z"/>
+  <path fill="url(#fold)" d="M14 101C47 103 76 99 98 78C88 111 54 119 14 101Z"/>
+  <path transform="translate(38 49) scale(.95)" fill="white" d="M1-15C3-6 6-3 15-1Q18 0 15 1C6 3 3 6 1 15Q0 18-1 15C-3 6-6 3-15 1Q-18 0-15-1C-6-3-3-6-1-15Q0-18 1-15Z"/>
+</svg>
