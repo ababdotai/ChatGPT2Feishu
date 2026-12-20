@@ -1,6 +1,8 @@
 (() => {
   'use strict';
   const {scope, formulaAt, convert, write, CopyError} = globalThis.FeishuCopy;
+  const i18n = globalThis.FeishuI18n;
+  const {t} = i18n;
   const legacy = '[data-message-author-role="assistant"]';
   const response = '[data-chatgpt-assistant-response]';
   const body = '[data-response-body]';
@@ -10,10 +12,6 @@
   const nativeAction = 'button[data-testid="copy-turn-action-button"],button[data-testid="good-response-turn-action-button"],button[data-testid="bad-response-turn-action-button"]';
   // 以正文节点为键。虚拟滚动复用操作行时必须解除旧正文的绑定。
   const tools = new Map();
-  const modes = {
-    visual: ['保留图片复制', '展示公式和图表转为图片，图片不可编辑'],
-    editable: ['可编辑图表复制', '保留 TeX 和 Mermaid 源码供编辑']
-  };
   const logoURL = globalThis.chrome?.runtime?.getURL?.('icons/icon-48.png') ||
     (location.protocol === 'file:' ? '../extension/icons/icon-48.png' : '');
   const storage = globalThis.chrome?.storage;
@@ -21,7 +19,6 @@
   let modeChanged = false;
   let busy = false;
   let hover = null;
-  const restoreHint = '请在原图处点「预览」恢复图表';
 
   function applyMode(mode) {
     modeChanged = true;
@@ -47,16 +44,16 @@
   }
 
   function report(output, kind) {
-    if (output.mode === 'tex') return '已复制 TeX，可粘贴到飞书 /eq 公式框';
-    const notes = [output.mode === 'markdown' ? '已复制 Markdown' :
-      kind === 'text' ? '富文本写入失败，已改为纯文本' : '已复制'];
-    if (output.restoreFailed) notes.push(restoreHint);
-    if (output.missingSource) notes.push(output.missingSource + ' 张图未取得 Mermaid 源码');
-    if (output.trial) notes.push('$$ 公式自动转换待验证');
-    if (output.inlineTex) notes.push(output.inlineTex + ' 条复杂行内公式保留 TeX');
-    if (output.pictures && kind === 'rich') notes.push('图片不可编辑');
-    if (output.failed) notes.push(output.failed + ' 项未转成图片，已保留源码或标记');
-    if (output.missingTex) notes.push(output.missingTex + ' 条公式缺少 TeX');
+    if (output.mode === 'tex') return t('copiedTeX');
+    const notes = [t(output.mode === 'markdown' ? 'copiedMarkdown' :
+      kind === 'text' ? 'plainFallback' : 'copied')];
+    if (output.restoreFailed) notes.push(t('restore'));
+    if (output.missingSource) notes.push(t('noSourceCount', output.missingSource));
+    if (output.trial) notes.push(t('trial'));
+    if (output.inlineTex) notes.push(t('inlineCount', output.inlineTex));
+    if (output.pictures && kind === 'rich') notes.push(t('images'));
+    if (output.failed) notes.push(t('failedCount', output.failed));
+    if (output.missingTex) notes.push(t('missingCount', output.missingTex));
     return notes.join(' · ');
   }
 
@@ -124,6 +121,8 @@
 
   function makeTools(reply) {
     const host = document.createElement('span');
+    host.lang = i18n.locale;
+    host.dir = 'ltr';
     host.setAttribute('data-feishu-copy', '');
     host.setAttribute('contenteditable', 'false');
     const root = host.attachShadow({mode: 'closed'});
@@ -136,7 +135,8 @@
       .main span,.options{opacity:.76}
       .main:hover span,.main:focus-visible span{opacity:1}
       .logo{width:19px;height:19px;flex:none;margin-right:4px;pointer-events:none}
-      .main:not(.feishu) .extra{margin-right:4px}
+      .extra{white-space:pre}
+      :host([lang="en"]) .menu{width:340px}
       button:hover,button:focus-visible,button[aria-expanded=true]{opacity:1;background:color-mix(in srgb,currentColor 9%,transparent)}
       button:focus-visible{outline:2px solid #3989ee;outline-offset:-2px}
       .feishu{padding-right:3px}
@@ -183,22 +183,22 @@
 
     async function copy(mode, target = reply) {
       if (!reply.isConnected || !isAnswer(reply)) return;
-      if (busy) return notify('上一条内容仍在处理，请稍后再试');
+      if (busy) return notify(t('busy'));
       busy = true;
       let output;
       try {
         if (mode === 'tex' && (target === reply || formulaAt(reply, target)?.node !== target)) {
-          throw new CopyError('公式已更新，请重新悬停');
+          throw new CopyError(t('formulaChanged'));
         }
         const range = mode === 'tex' ? null : scope(reply);
         if (menu.matches(':popover-open')) menu.hidePopover();
         output = await convert(target, {mode, range, readSource: globalThis.FeishuMermaid?.read});
-        if (!reply.isConnected || !isAnswer(reply)) throw new CopyError('回复已更新，请重新复制');
+        if (!reply.isConnected || !isAnswer(reply)) throw new CopyError(t('replyChanged'));
         const kind = await write(output);
         notify(report(output, kind));
       } catch (error) {
-        const reason = error instanceof CopyError ? error.message : '转换失败，原文未改动，请尝试普通复制';
-        notify(output?.restoreFailed ? reason + ' · ' + restoreHint : reason);
+        const reason = error instanceof CopyError ? error.message : t('failed');
+        notify(output?.restoreFailed ? reason + ' · ' + t('restore') : reason);
       } finally {
         busy = false;
       }
@@ -236,11 +236,12 @@
       }
       return el;
     }
-    const markdown = action('复制为 ', 'Markdown', 'MD', () => copy('markdown'));
-    markdown.title += ' · 保留 TeX，整条复制时尝试切到 Mermaid 源码再恢复预览。有选区时只复制本条选区';
-    const feishu = action('复制到', '飞书', '飞书', () => copy(defaultMode));
+    const markdown = action(t('markdownPrefix'), 'Markdown', 'MD', () => copy('markdown'));
+    markdown.classList.add('markdown');
+    markdown.title += ' · ' + t('markdownHint');
+    const feishu = action(t('feishuPrefix'), t('feishu'), t('feishu'), () => copy(defaultMode));
     feishu.classList.add('feishu');
-    const more = button(root, '飞书复制选项', () => {
+    const more = button(root, t('options'), () => {
       if (menu.matches(':popover-open')) return menu.hidePopover();
       menu.showPopover();
       const anchor = more.getBoundingClientRect();
@@ -255,35 +256,36 @@
     more.setAttribute('aria-expanded', 'false');
     menu.addEventListener('toggle', () => more.setAttribute('aria-expanded', String(menu.matches(':popover-open'))));
     function syncMode() {
-      feishu.title = '复制到飞书 · 默认' + modes[defaultMode][0] + '。有选区时只复制本条选区';
+      feishu.title = t('feishuHint', t(defaultMode));
       for (const check of menu.querySelectorAll('input')) check.checked = check.value === defaultMode;
     }
-    for (const [mode, [name, description]] of Object.entries(modes)) {
+    for (const mode of ['visual', 'editable']) {
+      const name = t(mode);
       const row = document.createElement('div');
       row.className = 'choice';
       const once = button(row, name, () => copy(mode));
       const detail = document.createElement('small');
-      detail.textContent = description;
+      detail.textContent = t(mode + 'Detail');
       once.append(name, detail);
-      if (mode === 'editable') once.title = '优先复制 Mermaid 代码，缺少源码时尝试转图。飞书原生图表编辑待验证';
+      if (mode === 'editable') once.title = t('editableHint');
       const label = document.createElement('label');
-      label.title = '将「' + name + '」设为默认，不复制内容';
+      label.title = t('defaultHint', name);
       const check = document.createElement('input');
       check.type = 'checkbox';
       check.value = mode;
-      check.setAttribute('aria-label', '将' + name + '设为默认');
+      check.setAttribute('aria-label', t('setDefault', name));
       const caption = document.createElement('span');
-      caption.textContent = '默认';
+      caption.textContent = t('defaultLabel');
       label.addEventListener('mousedown', e => e.preventDefault());
       label.addEventListener('click', e => e.stopPropagation());
       check.addEventListener('click', async e => {
         if (!e.isTrusted || mode === defaultMode) return syncMode();
         applyMode(mode);
         try {
-          if (!storage?.local) return notify('本页默认已切换为「' + name + '」');
+          if (!storage?.local) return notify(t('localDefault', name));
           await storage.local.set({feishuMode: mode});
         } catch {
-          notify('未能保存偏好，本次切换仅对当前页面有效');
+          notify(t('notSaved'));
         }
       });
       label.append(check, caption);
@@ -295,18 +297,19 @@
     const popup = document.createElement('div');
     popup.className = 'source';
     popup.popover = 'manual';
-    const source = button(popup, '复制公式源码', () => {
+    const source = button(popup, t('formula'), () => {
       if (hover?.popup !== popup) return;
       const {node} = hover;
       hover.close();
       copy('tex', node);
     });
-    source.textContent = '复制公式源码';
-    source.title = '复制不带分隔符的 TeX，可粘贴到飞书 /eq 公式框';
+    source.textContent = t('formula');
+    source.title = t('formulaHint');
     root.append(menu, status, popup);
     const onHover = event => formulaHover(reply, popup, event);
     reply.addEventListener('pointerover', onHover);
     return {host, syncMode, dispose() {
+      clearTimeout(timer);
       reply.removeEventListener('pointerover', onHover);
       if (hover?.popup === popup) hover.close();
       host.remove();
@@ -385,6 +388,15 @@
     childList: true, subtree: true,
     attributeFilter: ['data-message-author-role','data-chatgpt-assistant-response','data-response-body',
       'data-talvt-turn-state','data-turn-key','data-virtualized-turn','data-turn','data-testid','data-markdown-copy']
+  });
+  // 仅重建扩展自己的控件，保留页面原文、选区和用户选择的复制方式。
+  let mountedLocale = i18n.locale;
+  window.addEventListener('languagechange', () => {
+    if (mountedLocale === i18n.locale) return;
+    mountedLocale = i18n.locale;
+    for (const tool of tools.values()) tool.dispose();
+    tools.clear();
+    if (!frame) frame = requestAnimationFrame(reconcile);
   });
   reconcile();
 })();

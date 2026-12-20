@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
   "default_locale": "en",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "__MSG_extensionDescription__",
   "permissions": ["storage"],
   "web_accessible_resources": [
@@ -20,7 +20,7 @@
   "content_scripts": [
     {
       "matches": ["https://chatgpt.com/*", "https://chat.openai.com/*"],
-      "js": ["raster.js", "convert.js", "mermaid.js", "content.js"],
+      "js": ["i18n.js", "raster.js", "convert.js", "mermaid.js", "content.js"],
       "run_at": "document_idle",
       "all_frames": false
     }

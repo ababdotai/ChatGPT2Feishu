@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const {t} = globalThis.FeishuI18n;
   const skip = 'style,script,noscript,template,iframe,object,embed,link,meta,button,textarea,input,select,nav,[role="button"],[role="toolbar"],[data-feishu-copy],.sr-only,.katex-html,.line-numbers,.linenumber,[hidden],[inert]';
   const mathSelector = '.katex-display,.katex,.katex-mathml,mjx-container,math,[data-tex],[data-latex],[data-math]';
   const mermaidSelector = '.mermaid,[data-mermaid-source],[data-type="mermaid"],[data-chatgpt-mermaid-preview],[data-mermaid-render-status]';
@@ -23,7 +24,7 @@
   function scope(reply, selection = window.getSelection()) {
     const active = document.activeElement;
     if (active?.matches('input,textarea') && active.selectionStart !== active.selectionEnd) {
-      throw new CopyError('请先取消输入框中的选区');
+      throw new CopyError(t('inputSelection'));
     }
     if (!selection?.rangeCount || selection.isCollapsed) return null;
     const range = selection.getRangeAt(0);
@@ -32,7 +33,7 @@
       whole.selectNode(reply);
       if (selection.rangeCount === 1 && range.compareBoundaryPoints(Range.START_TO_START, whole) === 0
         && range.compareBoundaryPoints(Range.END_TO_END, whole) === 0) return null;
-      throw new CopyError('选区超出本条回复，请重新选择或取消选区');
+      throw new CopyError(t('outside'));
     }
     return range.cloneRange();
   }
@@ -184,7 +185,7 @@
     const lang = editor.getAttribute('data-language') || block.getAttribute('data-language') || '';
     const rows = Array.from(editor.children).filter(row => inside(row, range));
     if (rows.some(row => row.matches('.cm-gap'))) {
-      throw new CopyError('代码未完整渲染，请使用原生复制代码按钮');
+      throw new CopyError(t('incompleteCode'));
     }
     const lines = rows.filter(line => line.matches('.cm-line'));
     const text = lines.map(line => {
@@ -297,7 +298,7 @@
     const md = mode === 'markdown';
     const {image, tex, display, source} = item;
     if (item.kind === 'math') {
-      const missing = '〔公式未提供 TeX〕';
+      const missing = t('noTeX');
       // 飞书的输入语法行内、独行均用双美元符；排版位置由外层结构保留。
       const plain = !tex ? (item.readable || '') + missing : md
         ? (display ? '$$\n' + tex + '\n$$' : '$' + tex + '$')
@@ -314,18 +315,18 @@
     if (mode === 'editable' && source) {
       return result(codeBlock(source, item.mermaid ? 'mermaid' : ''), source, true);
     }
-    const title = image ? '〔图表图片〕' : '〔图表未转换〕';
-    const labels = item.labels ? ' 图中文字（不代表连线）' + item.labels : '';
+    const title = image ? t('diagramImage') : t('noImage');
+    const labels = item.labels ? t('labels') + item.labels : '';
     if (item.mermaid && !source) {
-      const missing = '〔未取得 Mermaid 源码〕';
-      const hint = '可在原图的「图表选项」中显示源代码后重试。';
+      const missing = t('noMermaid');
+      const hint = t('retryMermaid');
       const text = missing + hint + labels;
       if (md) return result('', '> ' + mdEscape(text), true);
       const html = image ? picture(image, text) + (mode === 'editable' ? '<p>' + missing + '</p>' : '')
         : escape(text);
       return result('<div>' + html + '</div>', text, true);
     }
-    const plain = source ? title + '\n' + source : title + '（无可用源文本）' + labels;
+    const plain = source ? title + '\n' + source : title + t('noText') + labels;
     if (md) return result('', mdEscape(plain), true);
     const html = image ? picture(image, plain) : source ? title + codeBlock(source, item.mermaid ? 'mermaid' : '') : escape(plain);
     return result('<div>' + html + '</div>', plain, true);
@@ -425,14 +426,14 @@
 
   async function convert(reply, {range = null, mode = 'visual', raster = globalThis.FeishuRaster, readSource} = {}) {
     if (range && (range.collapsed || !reply.contains(range.commonAncestorContainer))) {
-      throw new CopyError('请选择本条回复中的内容');
+      throw new CopyError(t('select'));
     }
     const media = [];
     const tree = collect(reply, range, media);
-    if (!tree) throw new CopyError('没有可复制的内容');
+    if (!tree) throw new CopyError(t('empty'));
     const formulas = media.filter(item => item.kind === 'math');
     if (mode === 'tex') {
-      if (formulas.length !== 1 || !formulas[0].tex) throw new CopyError('请选中一条含有 TeX 源码的公式');
+      if (formulas.length !== 1 || !formulas[0].tex) throw new CopyError(t('selectFormula'));
       return {text: formulas[0].tex, mode};
     }
     const charts = media.filter(item => item.mermaid);
@@ -460,7 +461,7 @@
       }
     }
     const output = emit(tree, mode);
-    if (!output.text.trim()) throw new CopyError('没有可复制的内容');
+    if (!output.text.trim()) throw new CopyError(t('empty'));
     const missingSource = charts.filter(item => !item.source).length;
     const failed = targets.filter(item => !item.image && !(mode === 'editable' && item.source)).length;
     const info = {text: output.text, mode, failed, missingSource, restoreFailed};
@@ -505,7 +506,7 @@
       await clipboard.writeText(output.text);
       return 'text';
     } catch {
-      throw new CopyError('剪贴板写入失败，请尝试普通复制');
+      throw new CopyError(t('clipboard'));
     }
   }
 

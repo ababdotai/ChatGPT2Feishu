@@ -22,6 +22,9 @@ export async function checkTurns(send, manifest) {
     globalThis.writes = [];
     globalThis.preferences = {saved:[]};
     globalThis.chrome ??= {};
+    globalThis.uiLanguage = 'zh-Hans-CN';
+    Object.defineProperty(navigator,'language',{value:'en-US'});
+    Object.defineProperty(chrome,'i18n',{value:{getUILanguage(){return uiLanguage;}}});
     Object.defineProperty(chrome,'storage',{value:{
       local:{
         async get(key) {return {[key]:'visual'};},
@@ -285,4 +288,11 @@ export async function checkTurns(send, manifest) {
   assert.deepEqual(await click('rowB','复制公式源码',13), {text:'a_2'});
   assert.equal(await evalJS('unwanted'),0);
   console.log('PASS 隔离环境动态新增公式，悬停可视层后仅复制对应 TeX');
+
+  await isolated(`uiLanguage='en-GB'; window.dispatchEvent(new Event('languagechange'))`);
+  await checkRows(['rowB','rowC']);
+  assert.equal((await click('rowC','Copy as Markdown',14)).text,recovered.text);
+  assert.equal(await isolated('FeishuI18n.locale'),'en');
+  assert.deepEqual(await isolated('preferences.saved'),[{feishuMode:'editable'}]);
+  console.log('PASS 隔离环境优先使用 Chrome 界面语言，热切换后复制内容不变，不保存语言设置');
 }

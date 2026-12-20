@@ -18,7 +18,7 @@ assert.ok(!manifest.host_permissions && !manifest.background);
 assert.equal(manifest.content_scripts[0].all_frames, false);
 assert.equal(manifest.content_scripts[0].run_at, 'document_idle');
 assert.ok(['en','zh_CN'].includes(manifest.default_locale));
-for (const locale of ['en','zh_CN']) {
+for (const locale of ['en','zh_CN','zh_TW']) {
   const messages = JSON.parse(readFileSync(new URL('../extension/_locales/' + locale + '/messages.json', import.meta.url)));
   for (const [field, limit] of [['name',75], ['description',132]]) {
     const key = manifest[field].match(/^__MSG_(\w+)__$/)?.[1];
@@ -91,6 +91,25 @@ async function hover(selector) {
   await send('Input.dispatchMouseEvent', {type:'mouseMoved', ...pos});
   await evaluate('frames()');
 }
+async function simulateLanguage(language) {
+  // 只在临时浏览器的离线样例内替换只读属性，不改本机或浏览器设置。
+  await evaluate(`Object.defineProperty(navigator,'language',{value:${JSON.stringify(language)},configurable:true});
+    window.dispatchEvent(new Event('languagechange')); frames(3)`);
+}
+async function captureDemo(filenameBase) {
+  if (!filenameBase) return;
+  await evaluate('clearStatus()');
+  assert.ok(await evaluate('document.querySelector("header img").naturalWidth > 0'));
+  const height = await evaluate('Math.ceil(document.querySelector("main").getBoundingClientRect().bottom) + 16');
+  const clip = {x:0, y:0, width:1220, height, scale:2};
+  for (const theme of ['light','dark']) {
+    await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-color-scheme',value:theme}]});
+    await evaluate('frames(2)');
+    const filename = theme === 'light' ? filenameBase : filenameBase.replace(/\.png$/, '-dark.png');
+    writeFileSync(filename, Buffer.from((await send('Page.captureScreenshot',{clip})).data, 'base64'));
+  }
+  await send('Emulation.setEmulatedMedia',{features:[]});
+}
 const sourceButton = '[aria-label="复制公式源码"]';
 const sourceOpen = () => evaluate('!!roots.get(document.querySelector("#thread [data-feishu-copy]")).querySelector(".source:popover-open")');
 try {
@@ -107,6 +126,7 @@ try {
     await new Promise(resolve => setTimeout(resolve, 40));
   }
   assert.equal(await evaluate('Object.hasOwn(navigator, "clipboard") && Object.isFrozen(navigator.clipboard)'), true);
+  await simulateLanguage('zh-CN');
   const results = await evaluate('runChecks()');
   for (const row of results) console.log(row);
   assert.equal(results.filter(s => s.startsWith('FAIL')).length, 0);
@@ -121,19 +141,7 @@ try {
   await evaluate('waitForCall(2)');
   assert.ok(await evaluate('calls[1].text.includes("flowchart LR") && !calls[1].html && !calls[1].text.includes("mean(values)")'));
   assert.ok(await evaluate('document.querySelector("aside .preview").innerHTML.includes("xᵢ") && document.querySelector("aside:last-child .preview").textContent.includes("flowchart LR")'));
-  if (process.env.PREVIEW) {
-    await evaluate('clearStatus()');
-    assert.ok(await evaluate('document.querySelector("header img").naturalWidth > 0'));
-    const height = await evaluate('Math.ceil(document.querySelector("main").getBoundingClientRect().bottom) + 16');
-    const clip = {x:0, y:0, width:1220, height, scale:2};
-    for (const theme of ['light','dark']) {
-      await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-color-scheme',value:theme}]});
-      await evaluate('frames(2)');
-      const filename = theme === 'light' ? process.env.PREVIEW : process.env.PREVIEW.replace(/\.png$/, '-dark.png');
-      writeFileSync(filename, Buffer.from((await send('Page.captureScreenshot',{clip})).data, 'base64'));
-    }
-    await send('Emulation.setEmulatedMedia',{features:[]});
-  }
+  await captureDemo(process.env.PREVIEW);
   const before = await evaluate('first.innerHTML');
   assert.equal(await sourceOpen(),false);
   await evaluate('selectSample()');
@@ -221,12 +229,6 @@ try {
   assert.equal(await sourceOpen(),true);
   await evaluate('window.dispatchEvent(new Event("scroll"))');
   assert.equal(await sourceOpen(),false);
-  await hover('#first .katex-display math');
-  assert.equal(await sourceOpen(),true);
-  await evaluate('first.querySelector(".katex-display").remove()');
-  assert.equal(await sourceOpen(),false);
-  assert.equal(await evaluate('calls.length'),7);
-  console.log('PASS 指针移开、滚动或公式卸载后浮层收起，悬停本身不写入');
   await click('.options',1);
   await click('input[value="visual"]',1);
   await click('input[value="visual"]',1);
@@ -244,6 +246,54 @@ try {
   assert.deepEqual(await defaults(),[['editable'],['editable']]);
   assert.equal(await evaluate('calls.length'),9);
   console.log('PASS 切换默认值在所有回复同步，重复勾选不清空、不复制，主按钮使用已选模式');
+  await click('input[value="visual"]');
+  await evaluate('selectSample()');
+  await simulateLanguage('en-US');
+  assert.ok(await evaluate('sameSelection()'));
+  assert.deepEqual(await defaults(),[['visual'],['visual']]);
+  assert.equal(await evaluate('calls.length'),9);
+  assert.ok(await evaluate(`[...document.querySelectorAll('#thread [data-feishu-copy]')].every(host => {
+    const root = roots.get(host);
+    return host.lang === 'en' && !!root.querySelector('[aria-label="Copy as Markdown"]') &&
+      root.querySelector('.feishu').title.includes('Copy with images') &&
+      root.querySelector('.choice input').getAttribute('aria-label') === 'Set “Copy with images” as default' &&
+      !/[一-龥]/.test(root.textContent.replace(root.querySelector('style').textContent,''));
+  })`));
+  await evaluate('getSelection().removeAllRanges()');
+  await click('[aria-label="Feishu copy options"]');
+  await click('input[value="editable"]');
+  await click('[aria-label="Copy diagram source"]');
+  await evaluate('waitForCall(10)');
+  assert.equal(await evaluate('calls[9].html'),await evaluate('calls[0].html'));
+  await click('[aria-label="Copy as Markdown"]',1);
+  await evaluate('waitForCall(11)');
+  assert.equal(await evaluate('calls[10].text'),await evaluate('calls[1].text'));
+  assert.equal(await evaluate('roots.get(document.querySelectorAll("#thread [data-feishu-copy]")[1]).querySelector(".status").textContent'),'Markdown copied');
+  await captureDemo(process.env.PREVIEW_EN);
+  await hover('#first .katex-display math');
+  await click('[aria-label="Copy formula source"]');
+  await evaluate('waitForCall(12)');
+  assert.equal(await evaluate('calls[11].text'),await evaluate('calls[6].text'));
+  assert.ok(await evaluate(`(async () => {
+    const text = (await api.convert(put('<div data-chatgpt-mermaid-preview></div>'),{mode:'markdown'})).text;
+    if (!text.includes('Mermaid source unavailable') || /[一-龥]/.test(text)) return false;
+    try { await api.convert(put('')); } catch (e) { return e.message === 'Nothing to copy.'; }
+    return false;
+  })()`));
+  await simulateLanguage('fr-FR');
+  assert.equal(await evaluate('FeishuI18n.locale'),'en');
+  await simulateLanguage('zh-Hant-TW');
+  assert.equal(await evaluate('FeishuI18n.locale'),'zh-CN');
+  assert.equal(await evaluate('first.innerHTML'),before);
+  assert.deepEqual(await defaults(),[['editable'],['editable']]);
+  console.log('PASS 中英文双向切换、其他语言回退、无重复按钮，保留默认模式、选区、原文、代码、TeX 和 Mermaid');
+  console.log('PASS 英文菜单、无障碍标签、悬停按钮、复制提示、缺源码回退和空内容错误');
+  await hover('#first .katex-display math');
+  assert.equal(await sourceOpen(),true);
+  await evaluate('first.querySelector(".katex-display").remove()');
+  assert.equal(await sourceOpen(),false);
+  assert.equal(await evaluate('calls.length'),12);
+  console.log('PASS 指针移开、滚动或公式卸载后浮层收起，悬停本身不写入');
   await checkTurns(send, manifest);
   assert.deepEqual(unexpected, []);
   console.log(`全部通过，共 ${results.length} 项页面测试，另含清单检查、点击流程和新版结构隔离环境回归。`);
