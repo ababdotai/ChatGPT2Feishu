@@ -28,7 +28,10 @@ A table, a Python example and a formula can all be part of one answer. This Chro
 | **复制到飞书** · Copy to Feishu | Rich text with headings, nested lists, links, tables and indented code. Simple symbols like xᵢ stay in the sentence. A plain-text fallback travels with the rich text. |
 | **复制为 Markdown** · Copy as Markdown | Markdown with code fences and TeX. When Mermaid source is available, it appears in a `mermaid` fence where the diagram was. No generated Base64 image appendix. |
 
-The arrow beside **复制到飞书** offers two more choices. Use **保留图片复制** for a visual copy of display equations and diagrams, or **仅复制一条公式的 TeX** to copy one formula without delimiters.
+Open the up arrow beside **复制到飞书**. Click a mode's name to use it once. Check the box on the right to change the default for all replies without writing to the clipboard.
+
+- **保留图片复制** copies display equations and diagrams as images where possible. Images preserve appearance but cannot be edited as formulas or diagrams.
+- **可编辑图表复制** (initial default) keeps TeX and Mermaid source editable as text when available. It tries to keep an image if the diagram source is missing. Native editable diagrams in Feishu remain unverified.
 
 ## Installation
 
@@ -40,14 +43,14 @@ The arrow beside **复制到飞书** offers two more choices. Use **保留图片
 
 ## Keep the source
 
-- **Equations.** Complex formulas are copied as `$$…$$` in Feishu mode. They can remain literal text. For a native formula, select one equation, copy its TeX and paste it into a Feishu `/eq` field. Check that you can reopen and edit it. Images preserve appearance only.
+- **Equations.** Hover over a formula that has TeX and click **复制公式源码** to copy its source without delimiters. You don't need a selection. Paste it into a Feishu `/eq` field and check that you can reopen and edit it. In a full reply, `$$…$$` may remain literal text.
 - **Diagrams.** For a full reply, the extension may briefly switch a Mermaid chart to its source view and back. If the source is unavailable, it says so and tries to keep an image in Feishu. To retry, open **Diagram options → Show source code** in ChatGPT and copy again with the source visible. The extension never guesses connections.
 
-**Compatibility.** A macOS test of 0.1.2 confirmed headings, nested lists, tables, Python blocks, inline symbols and images in Feishu. Automatic source retrieval on the live site and native editable equations or diagrams in Feishu remain unverified in 0.1.3.
+**Compatibility.** A macOS test of 0.1.2 confirmed headings, nested lists, tables, Python blocks, inline symbols and images in Feishu. Live ChatGPT interactions, automatic source retrieval and Feishu paste behavior remain unverified in 0.1.4.
 
 ## Privacy
 
-Runs on `chatgpt.com` and `chat.openai.com` only. The extension processes the chosen reply locally when you click. It does not read the clipboard, send or store replies, or intercept normal copy shortcuts. No Feishu access or API key is needed.
+Runs on `chatgpt.com` and `chat.openai.com` only. Hovering checks for TeX locally. Only a copy action writes to the clipboard. The `storage` permission saves just the default mode on this device. The extension does not read the clipboard, send or store replies, or intercept normal copy shortcuts. No Feishu access or API key is needed.
 
 [Manifest](extension/manifest.json) · [Development and manual checks (Chinese)](docs/development.md) · [Test results](docs/test-results.txt)
 

@@ -20,6 +20,18 @@ export async function checkTurns(send, manifest) {
   const isolated = expr => evalJS(expr, executionContextId);
   await isolated(`
     globalThis.writes = [];
+    globalThis.preferences = {saved:[]};
+    globalThis.chrome ??= {};
+    Object.defineProperty(chrome,'storage',{value:{
+      local:{
+        async get(key) {return {[key]:'visual'};},
+        async set(value) {
+          preferences.saved.push(value);
+          preferences.change({feishuMode:{newValue:value.feishuMode}},'local');
+        }
+      },
+      onChanged:{addListener(fn){ preferences.change = fn; }}
+    }});
     Object.defineProperty(navigator, 'clipboard', {value: Object.freeze({
       async writeText(text) { writes.push({text}); },
       async write([item]) {
@@ -71,6 +83,21 @@ export async function checkTurns(send, manifest) {
 
   await checkRows(['rowA','rowB']);
   console.log('PASS 新版结构冷启动，两个回复各一组，未误挂用户、代码或图表按钮');
+  async function expectMode(name) {
+    const {root} = await send('DOM.getDocument',{depth:-1,pierce:true});
+    assert.equal(JSON.stringify(root).split('复制到飞书 · 默认' + name).length-1,2);
+  }
+  await expectMode('保留图片复制');
+  await click('rowA','飞书复制选项',0);
+  await click('rowA','将可编辑图表复制设为默认',0);
+  assert.deepEqual(await isolated('preferences.saved'),[{feishuMode:'editable'}]);
+  await expectMode('可编辑图表复制');
+  await isolated("preferences.change({feishuMode:{newValue:'visual'}},'local')");
+  await expectMode('保留图片复制');
+  await isolated("preferences.change({feishuMode:{newValue:'invalid'}},'local')");
+  await expectMode('可编辑图表复制');
+  await click('rowA','飞书复制选项',0);
+  console.log('PASS 模拟扩展存储，读取本地偏好、仅保存模式名、跨页同步、无效值恢复编辑优先');
   const md = await click('rowA','复制为 Markdown',1);
   assert.match(md.text,/## Alpha/);
   assert.match(md.text,/\$x\^2\$/);
@@ -234,4 +261,28 @@ export async function checkTurns(send, manifest) {
   assert.equal((await click('rowC','复制为 Markdown',12)).text,recovered.text);
   assert.deepEqual(await evalJS('[opened,displayed,restored,unwanted]'),[6,4,3,0]);
   console.log('PASS 预览按钮失效时保留源码并提示手动恢复，再次复制不打扰已打开的代码视图');
+
+  // 在正文替换过的回复中动态插入公式，鼠标落在 KaTeX 的可视副本上。
+  const point = await evalJS(`(() => {
+    const p = document.querySelector('[data-response-body] p');
+    const formula = document.createElement('span');
+    formula.className = 'katex';
+    const source = document.createElementNS('http://www.w3.org/1998/Math/MathML','annotation');
+    source.setAttribute('encoding','application/x-tex');
+    source.setAttribute('hidden','');
+    source.textContent = 'a_2';
+    const visual = document.createElement('span');
+    visual.className = 'katex-html';
+    visual.setAttribute('aria-hidden','true');
+    visual.textContent = 'a₂';
+    formula.append(source,visual);
+    p.append(formula);
+    const rect = p.querySelector('.katex-html').getBoundingClientRect();
+    return {x:rect.left + rect.width/2, y:rect.top + rect.height/2};
+  })()`);
+  await send('Input.dispatchMouseEvent', {type:'mouseMoved', ...point});
+  await settle();
+  assert.deepEqual(await click('rowB','复制公式源码',13), {text:'a_2'});
+  assert.equal(await evalJS('unwanted'),0);
+  console.log('PASS 隔离环境动态新增公式，悬停可视层后仅复制对应 TeX');
 }

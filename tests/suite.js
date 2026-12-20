@@ -315,6 +315,16 @@ async function runChecks() {
     eq(out.text.match(/x_i/g).length,2);
     eq(first.innerHTML,src);
   });
+  test('悬停识别 KaTeX 可视层和数学属性，排除代码、图表、缺源码及其他回复', () => {
+    put(math + '<span data-latex="a_i"><i>a</i></span><math><mi>x</mi></math>' +
+      '<pre><code data-tex="a">a</code></pre><div class="mermaid"><b data-tex="x">x</b></div>');
+    eq(api.formulaAt(fixture,fixture.querySelector('.katex-html')).node,fixture.firstChild);
+    eq(api.formulaAt(fixture,fixture.querySelector('i')).node,fixture.querySelector('[data-latex]'));
+    for (const selector of ['math:last-of-type > mi','code','b']) {
+      eq(api.formulaAt(fixture,fixture.querySelector(selector)),null);
+    }
+    eq(api.formulaAt(fixture,first.querySelector('math')),null);
+  });
   test('飞书候选、/eq 裸 TeX、Markdown 分别处理分隔符', async () => {
     put('<p>a<span data-tex=" x_i ">视觉</span>b</p>');
     eq((await api.convert(fixture,{mode:'tex'})).text,' x_i ');

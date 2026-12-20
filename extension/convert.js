@@ -110,6 +110,20 @@
       readable: display ? '' : readableInline(tex, el)};
   }
 
+  // KaTeX 的鼠标目标常在 aria-hidden 的排版层，源码在同一公式的 MathML 层。
+  function formulaAt(reply, target) {
+    if (!reply.contains(target) || target.closest('pre,code,[data-code-block],button,[role="button"],' + chartSelector)) return null;
+    let el = target.closest('.katex,mjx-container') || target.closest(mathSelector);
+    while (el && el !== reply && reply.contains(el)) {
+      if (visible(el)) {
+        const info = mathInfo(el);
+        if (info.tex) return {node:el, display:info.display};
+      }
+      el = el.parentElement?.closest(mathSelector);
+    }
+    return null;
+  }
+
   function chartVisual(el) {
     if (el.matches('svg,canvas,img')) return el;
     const candidates = Array.from(el.querySelectorAll('svg,canvas,img')).filter(node =>
@@ -495,5 +509,5 @@
     }
   }
 
-  globalThis.FeishuCopy = Object.freeze({scope, convert, write, CopyError});
+  globalThis.FeishuCopy = Object.freeze({scope, formulaAt, convert, write, CopyError});
 })();

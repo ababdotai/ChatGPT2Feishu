@@ -10,7 +10,11 @@ import {checkTurns} from './turns.mjs';
 const manifest = JSON.parse(readFileSync(new URL('../extension/manifest.json', import.meta.url)));
 assert.equal(manifest.manifest_version, 3);
 assert.deepEqual(manifest.content_scripts.map(it => it.matches), [['https://chatgpt.com/*', 'https://chat.openai.com/*']]);
-assert.ok(!manifest.permissions && !manifest.host_permissions && !manifest.background);
+assert.deepEqual(manifest.permissions,['storage']);
+assert.deepEqual(manifest.web_accessible_resources,[{
+  resources:[manifest.icons['48']], matches:manifest.content_scripts[0].matches
+}]);
+assert.ok(!manifest.host_permissions && !manifest.background);
 assert.equal(manifest.content_scripts[0].all_frames, false);
 assert.equal(manifest.content_scripts[0].run_at, 'document_idle');
 assert.ok(['en','zh_CN'].includes(manifest.default_locale));
@@ -79,6 +83,16 @@ async function click(selector, index = 0) {
   }
   await evaluate('frames(3)');
 }
+async function hover(selector) {
+  const pos = await evaluate(`(() => {
+    const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+    return {x:r.left+r.width/2, y:r.top+r.height/2};
+  })()`);
+  await send('Input.dispatchMouseEvent', {type:'mouseMoved', ...pos});
+  await evaluate('frames()');
+}
+const sourceButton = '[aria-label="复制公式源码"]';
+const sourceOpen = () => evaluate('!!roots.get(document.querySelector("#thread [data-feishu-copy]")).querySelector(".source:popover-open")');
 try {
   await once(browser, 'spawn');
   console.log((await send('Browser.getVersion')).product);
@@ -96,6 +110,10 @@ try {
   const results = await evaluate('runChecks()');
   for (const row of results) console.log(row);
   assert.equal(results.filter(s => s.startsWith('FAIL')).length, 0);
+  assert.ok(await evaluate(`[...document.querySelectorAll('#thread [data-feishu-copy]')].every(host=>{
+    const icons=roots.get(host).querySelectorAll('.main > img:first-child');
+    return icons.length === 2 && [...icons].every(img=>img.naturalWidth===48 && img.alt==='');
+  })`));
   await click('.feishu');
   await evaluate(`waitForCall(1)`);
   assert.ok(await evaluate('calls[0].html.includes("xᵢ") && calls[0].html.includes("$$") && !calls[0].html.includes("<img")'));
@@ -116,21 +134,55 @@ try {
     }
     await send('Emulation.setEmulatedMedia',{features:[]});
   }
+  const before = await evaluate('first.innerHTML');
+  assert.equal(await sourceOpen(),false);
   await evaluate('selectSample()');
-  await click('.options');
-  await click('[aria-label="仅复制一条公式的 TeX"]');
+  await hover('#first p .katex math');
+  assert.equal(await sourceOpen(),true);
+  await hover('#first p .katex:nth-of-type(4) math');
+  const pos = await evaluate(`buttonPosition('${sourceButton}',0)`);
+  await send('Input.dispatchMouseEvent', {type:'mouseMoved', ...pos});
+  await evaluate('new Promise(resolve=>setTimeout(resolve,300))');
+  assert.equal(await sourceOpen(),true);
+  assert.equal(await evaluate('calls.length'),2);
+  await click(sourceButton);
   await evaluate('waitForCall(3)');
-  assert.equal(await evaluate('calls[2].text'), 'x_i');
+  assert.equal(await evaluate('calls[2].text'), '\\bar{x}');
+  assert.equal(await sourceOpen(),false);
   assert.ok(await evaluate('sameSelection()'));
   await evaluate('getSelection().removeAllRanges()');
   await click('.feishu', 1);
   await evaluate('waitForCall(4)');
   assert.ok(await evaluate('calls[3].html.includes("language-mermaid") && !calls[3].html.includes("<img")'));
   await click('.options');
-  assert.equal(await evaluate('roots.get(document.querySelector("#thread [data-feishu-copy]")).querySelectorAll(".menu button").length'), 2);
+  const defaults = () => evaluate(`[...document.querySelectorAll('#thread [data-feishu-copy]')].map(host=>
+    [...roots.get(host).querySelectorAll('.menu input:checked')].map(input=>input.value))`);
+  assert.deepEqual(await defaults(),[['editable'],['editable']]);
+  assert.ok(await evaluate(`(() => {
+    const root = roots.get(document.querySelector('#thread [data-feishu-copy]'));
+    const menu = root.querySelector('.menu');
+    const arrow = root.querySelector('.options');
+    return [...menu.querySelectorAll('button')].map(b=>b.getAttribute('aria-label')).join('/')==='保留图片复制/可编辑图表复制'
+      && menu.getBoundingClientRect().bottom < arrow.getBoundingClientRect().top
+      && [...menu.querySelectorAll('.choice')].every(row=>row.querySelector('input').getBoundingClientRect().left >
+        row.querySelector('button').getBoundingClientRect().right);
+  })()`));
+  if (process.env.OPTIONS_PREVIEW) {
+    await evaluate('clearStatus()');
+    await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-color-scheme',value:'dark'}]});
+    await evaluate('frames()');
+    const clip = await evaluate(`(() => {
+      const host = document.querySelector('#thread [data-feishu-copy]');
+      const top = roots.get(host).querySelector('.menu').getBoundingClientRect().top;
+      return {x:32, y:top-16, width:568, height:host.getBoundingClientRect().bottom-top+34, scale:2};
+    })()`);
+    writeFileSync(process.env.OPTIONS_PREVIEW,Buffer.from((await send('Page.captureScreenshot',{clip})).data,'base64'));
+    await send('Emulation.setEmulatedMedia',{features:[]});
+  }
   await click('[aria-label="保留图片复制"]');
   await evaluate('waitForCall(5)');
   assert.ok(await evaluate('calls[4].html.includes("xᵢ") && calls[4].html.includes("data:image/png")'));
+  assert.deepEqual(await defaults(),[['editable'],['editable']]);
   await evaluate('selectSample()');
   await click('.feishu', 1);
   assert.equal(await evaluate('calls.length'), 5);
@@ -140,7 +192,58 @@ try {
   await click('[aria-label="保留图片复制"]',1);
   await evaluate('waitForCall(6)');
   assert.ok(await evaluate('calls[5].html.includes("data:image/png") && calls[5].text.includes("flowchart LR")'));
-  console.log('PASS 点击两条回复及精简菜单，编辑优先、图片模式、单条 TeX，六次内存写入，跨回复拒绝');
+  await hover('#first .katex-display math');
+  assert.equal(await sourceOpen(),true);
+  assert.ok(await evaluate(`(() => {
+    const popup = roots.get(document.querySelector('#thread [data-feishu-copy]')).querySelector('.source').getBoundingClientRect();
+    const row = first.querySelector('.katex-display mrow').getBoundingClientRect();
+    return popup.left >= row.right && popup.top > first.querySelector('p').getBoundingClientRect().bottom;
+  })()`), '独行公式有足够空间时，浮钮应在右侧且不遮挡前段');
+  if (process.env.SOURCE_PREVIEW) {
+    await evaluate('clearStatus()');
+    const clip = await evaluate(`(() => {
+      const r = first.closest('article').getBoundingClientRect();
+      return {x:r.left-12, y:r.top-12, width:r.width+24, height:r.height+24, scale:2};
+    })()`);
+    writeFileSync(process.env.SOURCE_PREVIEW, Buffer.from((await send('Page.captureScreenshot',{clip})).data,'base64'));
+  }
+  await click(sourceButton);
+  await evaluate('waitForCall(7)');
+  assert.ok(await evaluate('calls[6].text === first.querySelector(".katex-display annotation").textContent && !calls[6].html'));
+  assert.equal(await evaluate('first.innerHTML'),before);
+  console.log('PASS 双 Logo、菜单向上展开、两种复制方式和右侧互斥默认框，单次复制不改偏好');
+  console.log('PASS 行内与独行公式悬停后准确复制裸 TeX，切换目标、跨过间隙、保留原文和已有选区');
+  await hover('#first p math');
+  await hover('#first pre');
+  await evaluate('new Promise(resolve=>setTimeout(resolve,300))');
+  assert.equal(await sourceOpen(),false);
+  await hover('#first p math');
+  assert.equal(await sourceOpen(),true);
+  await evaluate('window.dispatchEvent(new Event("scroll"))');
+  assert.equal(await sourceOpen(),false);
+  await hover('#first .katex-display math');
+  assert.equal(await sourceOpen(),true);
+  await evaluate('first.querySelector(".katex-display").remove()');
+  assert.equal(await sourceOpen(),false);
+  assert.equal(await evaluate('calls.length'),7);
+  console.log('PASS 指针移开、滚动或公式卸载后浮层收起，悬停本身不写入');
+  await click('.options',1);
+  await click('input[value="visual"]',1);
+  await click('input[value="visual"]',1);
+  assert.deepEqual(await defaults(),[['visual'],['visual']]);
+  assert.equal(await evaluate('calls.length'),7);
+  await click('[aria-label="可编辑图表复制"]',1);
+  await evaluate('waitForCall(8)');
+  assert.ok(await evaluate('calls[7].html.includes("language-mermaid") && !calls[7].html.includes("<img")'));
+  assert.deepEqual(await defaults(),[['visual'],['visual']]);
+  await click('.feishu',1);
+  await evaluate('waitForCall(9)');
+  assert.ok(await evaluate('calls[8].html.includes("data:image/png")'));
+  await click('.options');
+  await click('input[value="editable"]');
+  assert.deepEqual(await defaults(),[['editable'],['editable']]);
+  assert.equal(await evaluate('calls.length'),9);
+  console.log('PASS 切换默认值在所有回复同步，重复勾选不清空、不复制，主按钮使用已选模式');
   await checkTurns(send, manifest);
   assert.deepEqual(unexpected, []);
   console.log(`全部通过，共 ${results.length} 项页面测试，另含清单检查、点击流程和新版结构隔离环境回归。`);
