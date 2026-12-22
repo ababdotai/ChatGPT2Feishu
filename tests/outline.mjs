@@ -110,7 +110,7 @@ export async function checkOutline(send, evaluate, language) {
   await move(null);
   await waitLeave();
   assert.ok(await read('!$("nav").hidden && this.activeElement === $("input")'));
-  for (let i=0;i<3;i++) await key('Tab',8);
+  for (let i=0;i<4;i++) await key('Tab',8);
   assert.ok(await read('this.activeElement === $(".resize")'));
   await key('ArrowRight');
   assert.equal(await panelWidth(),284);
@@ -379,6 +379,54 @@ export async function checkOutline(send, evaluate, language) {
     }
     assert.fail(message);
   };
+  await click('.settings');
+  assert.ok(await read('$(".jump-fast").getAttribute("aria-pressed")==="true" && $(".jump-hint").textContent.includes("减少动态效果")'));
+  await click('.jump-smooth');
+  await click('.first');
+  assert.equal(await evaluate('thread.scrollTop'),0,'减少动态效果时应立即到达');
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+  await settle();
+  await click('.settings');
+  assert.ok(await read('$(".jump-smooth").getAttribute("aria-pressed")==="true"'));
+  await key('Escape');
+  assert.ok(await read('$(".settings-menu").hidden && !$("nav").hidden'));
+  // 每次滚动都会重建四个槽位。记录实际位置，检查跨屏时的缓入缓出和近、远距离时长。
+  await evaluate(`
+    const samples = [];
+    const sample = () => samples.push([performance.now(),thread.scrollTop]);
+    thread.addEventListener('scroll',sample);
+  `);
+  const travel = async (selector,end) => {
+    await evaluate('samples.length=0; sample()');
+    await click(selector);
+    await waitUntil(() => evaluate('thread.scrollTop === ' + end), '平滑跳转未到达目标');
+    await settle();
+    const points = await evaluate('samples.slice()');
+    assert.ok(points.length > 4);
+    const duration = points.at(-1)[0] - points[0][0];
+    const at = fraction => {
+      const time = points[0][0] + fraction * duration;
+      const i = points.findIndex(([t]) => t >= time);
+      const [t0,y0] = points[i-1], [t1,y1] = points[i];
+      return (y0 + (y1-y0)*(time-t0)/(t1-t0) - points[0][1]) / (end-points[0][1]);
+    };
+    assert.ok(at(.25) < .2 && at(.75) > .8, '跳转应从慢到快再变慢');
+    return duration;
+  };
+  const far = await travel('.latest',5640);
+  const near = await travel('.item:nth-child(14)',5112);
+  assert.ok(far > near);
+  await click('.first');
+  await waitUntil(() => evaluate('thread.scrollTop < 4900'), '长距离跳转未开始');
+  await send('Input.dispatchMouseEvent',{type:'mouseWheel',x:250,y:300,deltaX:0,deltaY:100});
+  await settle();
+  await scrollTo(1600);
+  await new Promise(resolve => setTimeout(resolve,750));
+  assert.equal(await evaluate('thread.scrollTop'),1600,'手动滚动中断后不应继续动画');
+  await evaluate("thread.removeEventListener('scroll',sample)");
+  await click('.settings');
+  await click('.jump-fast');
+  console.log('PASS 平滑跳转缓入缓出、虚拟列表定位、减少动态效果和手动中断，近距 ' + Math.round(near) + 'ms，远距 ' + Math.round(far) + 'ms');
   await evaluate('strip.replaceChildren()');
   await settle();
   assert.deepEqual(await titles(),await evaluate('prompts'));
@@ -476,9 +524,8 @@ export async function checkOutline(send, evaluate, language) {
   console.log('PASS 页面复用四个节点和四个固定槽位键时，16 条提问仍按顺序累计');
 }
 
-export async function outlineControls(send, settle) {
+export async function outlineControls(send, settle, host = '[data-feishu-outline]') {
   // 通过 CDP 读取关闭的 Shadow DOM，所有操作用浏览器输入事件完成。
-  const host = '[data-feishu-outline]';
   const {root} = await send('DOM.getDocument');
   const {nodeId} = await send('DOM.querySelector', {nodeId:root.nodeId, selector:host});
   assert.ok(nodeId, '目录入口未挂载');

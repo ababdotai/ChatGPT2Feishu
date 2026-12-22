@@ -1,7 +1,8 @@
-// 只在用户点击「摘记」时保存选区。正文定位使用消息标识、文字偏移和滚动位置。
+// 只在用户点击「摘记」或选定样式时保存选区。正文定位使用消息标识、文字偏移和滚动位置。
 (() => {
   'use strict';
   const {t} = globalThis.FeishuI18n;
+  const ink = globalThis.FeishuExcerptStyle;
   const storage = globalThis.chrome?.storage;
   const logoURL = globalThis.chrome?.runtime?.getURL?.('icons/icon-48.png') ||
     (document.location.protocol === 'file:' ? '../extension/icons/icon-48.png' : '');
@@ -34,9 +35,11 @@
     const needle = compact(row.text);
     let best = text.indexOf(needle);
     if (best < 0 || !needle) return;
-    for (let i = best; i >= 0 && i < row.offset;) {
+    // 历史记录的 offset 是选区末尾，indexOf 返回开头。统一起点后再比较相邻的同文片段。
+    const expected = Math.max(0,row.offset - needle.length);
+    for (let i = best; i >= 0 && i < expected;) {
       i = text.indexOf(needle,i + 1);
-      if (i >= 0 && Math.abs(i - row.offset) < Math.abs(best - row.offset)) best = i;
+      if (i >= 0 && Math.abs(i - expected) < Math.abs(best - expected)) best = i;
     }
     const range = document.createRange();
     const walker = document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
@@ -78,8 +81,8 @@
     }
   }
 
-  globalThis.FeishuExcerpts = function({prompt,turnInfo,scrollParent,origin,changed}) {
-    let session, action, timer, feedbackTimer, selecting = false;
+  globalThis.FeishuExcerpts = function({prompt,turnInfo,scrollParent,origin,chapterFor,changed}) {
+    let session, action, caption, menuUid, palette, paletteBar, timer, feedbackTimer, hideTimer, selecting = false;
     const observer = new MutationObserver(records => {
       if (action?.isConnected && !action.popover && action.nextElementSibling) return;
       if ((action && !action.isConnected) || records.some(record => [...record.addedNodes].some(node =>
@@ -91,6 +94,7 @@
       session.rows = Array.isArray(value) ? value.filter(row => row && typeof row.text === 'string' &&
         row.text.trim() && Number.isFinite(row.top) && Number.isInteger(row.offset)) : [];
       syncHighlights();
+      if (action && !feedbackTimer) updateAction();
       changed(session.rows);
     }
     function navigate(cacheKey) {
@@ -111,8 +115,14 @@
       if (area === 'local' && key && changes[key]) receive(changes[key].newValue);
     });
 
-    async function write(transform) {
+    // 选完线型紧接着点颜色时，第二次修改要基于第一次写入的结果。
+    function write(transform) {
       const current = session;
+      const task = (current.pending || Promise.resolve()).then(() => apply(current,transform));
+      current.pending = task.catch(() => {});
+      return task;
+    }
+    async function apply(current,transform) {
       const {key} = current;
       const old = key ? (await storage.local.get(key))[key] : current.rows;
       if (session !== current || current.path !== location.pathname) return;
@@ -123,6 +133,9 @@
     function remove(uid) {
       return write(rows => rows.filter(row => row.uid !== uid));
     }
+    function restyle(uid,patch) {
+      return write(rows => rows.map(row => row.uid === uid ? {...row,...patch} : row));
+    }
     function identity(root) {
       const {id,hint} = turnInfo(root);
       // 有些回答没有自己的 ID，但与提问共用一个轮次容器。
@@ -132,39 +145,143 @@
     }
     function label(key) {
       if (!action) return;
-      action.lastChild.data = t(key);
+      caption.textContent = t(key);
       action.setAttribute('aria-label',t(key));
     }
-    async function save(event) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (!event.isTrusted || action !== event.currentTarget || session?.path !== location.pathname) return;
-      const selected = selection(prompt);
-      if (!selected) return dismiss();
-      const {root,range,text,answer} = selected;
+    function endOffset(root,range) {
       const prefix = range.cloneRange();
       prefix.setStart(root,0);
+      return compact(prefix.toString()).length;
+    }
+    function selectedRow({root,range,text,answer}) {
       const container = scrollParent(root);
       const {id,hint} = identity(root);
       const top = Math.round(range.getBoundingClientRect().top + container.scrollTop - origin(container));
-      const offset = compact(prefix.toString()).length;
-      const row = {uid:crypto.randomUUID(),id,hint,answer,offset,top,text};
-      const target = action;
-      const same = other => other.answer === answer && other.text === text && other.offset === offset &&
+      const offset = endOffset(root,range);
+      return {id,hint,answer,offset,top,text,chapter:chapterFor(root)};
+    }
+    function samePassage({id,hint,answer,offset,top,text},other) {
+      return other.answer === answer && other.text === text && other.offset === offset &&
         (id && other.id ? other.id === id : hint && other.hint ? hint === other.hint : Math.abs(other.top - top) < 6);
+    }
+    // 以当前绘制的原文位置为准。只重选整段才可删除，同文的另一处或局部选区仍可新建。
+    function selectedExcerpt(selected = selection(prompt)) {
+      if (!selected || session?.path !== location.pathname || !session.rows.length) return;
+      const {root,range,text,answer} = selected;
+      const needle = compact(text);
+      let offset;
+      return session.rows.find(row => {
+        if (row.answer !== answer || compact(row.text) !== needle) return false;
+        const match = visible.get(row.uid);
+        if (!match) return samePassage(selectedRow(selected),row);
+        if (match.root !== root || match.range.collapsed) return false;
+        offset ??= endOffset(root,range);
+        return endOffset(root,match.range) === offset;
+      });
+    }
+    function updateAction(selected) {
+      menuUid = selectedExcerpt(selected)?.uid;
+      label(menuUid ? 'removeExcerpt' : 'saveExcerpt');
+    }
+    function feedback(key) {
+      clearTimeout(feedbackTimer);
+      label(key);
+      feedbackTimer = setTimeout(() => {
+        feedbackTimer = null;
+        updateAction();
+      },1500);
+    }
+    async function deleteSelected() {
+      const target = action;
+      hidePalette();
+      if (selectedExcerpt()?.uid !== menuUid) return updateAction();
       try {
-        await write(rows => rows.some(same) ? rows : [row,...rows]);
-        if (target !== action) return;
-        label(session.key ? 'savedExcerpt' : 'tabExcerpt');
-        clearTimeout(feedbackTimer);
-        feedbackTimer = setTimeout(() => label('saveExcerpt'),1500);
+        await remove(menuUid);
+        if (target === action) feedback('removedExcerpt');
       } catch {
-        if (target === action) label('excerptError');
+        if (target === action) label('excerptDeleteError');
       }
     }
+    async function save(patch) {
+      const selected = selection(prompt);
+      if (!selected || session?.path !== location.pathname) return dismiss();
+      const row = selectedRow(selected);
+      const saved = selectedExcerpt(selected);
+      const editing = menuUid && !feedbackTimer;
+      const target = action;
+      try {
+        await write(rows => {
+          const old = rows.find(other => saved ? other.uid === saved.uid : samePassage(row,other));
+          if (old) return rows.map(entry => entry === old ? {...old,...patch,chapter:row.chapter || old.chapter} : entry);
+          return [{uid:crypto.randomUUID(),...row,...ink.styleOf(patch)},...rows];
+        });
+        if (target !== action) return;
+        if (editing) updateAction();
+        else feedback(session.key ? 'savedExcerpt' : 'tabExcerpt');
+      } catch {
+        if (target === action) {
+          hidePalette();
+          clearTimeout(feedbackTimer);
+          feedbackTimer = null;
+          if (editing) feedback('styleError');
+          else label('excerptError');
+        }
+      }
+    }
+    function hidePalette() {
+      clearTimeout(hideTimer);
+      palette?.remove();
+      palette = paletteBar = null;
+      action?.setAttribute('aria-expanded','false');
+    }
+    function leavePalette() {
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => {
+        if (palette && document.activeElement !== palette) hidePalette();
+      },300);
+    }
+    function openPalette(keyboard = false) {
+      clearTimeout(hideTimer);
+      if (!action?.isConnected) return;
+      if (palette) {
+        if (keyboard) paletteBar.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+        return;
+      }
+      const selected = selection(prompt);
+      if (!selected || session?.path !== location.pathname) return;
+      const saved = selectedExcerpt(selected);
+      const bar = paletteBar = ink.picker(saved,save);
+      bar.classList.add('floating');
+      palette = document.createElement('div');
+      palette.setAttribute('data-feishu-palette','');
+      palette.lang = action.lang;
+      palette.popover = 'manual';
+      palette.style.cssText = 'position:fixed;inset:auto;margin:0;padding:0;border:0;background:transparent;overflow:visible;width:max-content';
+      const shadow = palette.attachShadow({mode:'closed'});
+      const style = document.createElement('style');
+      style.textContent = ink.css;
+      shadow.append(style,bar);
+      palette.addEventListener('pointerenter',() => clearTimeout(hideTimer));
+      palette.addEventListener('pointerleave',leavePalette);
+      document.body.append(palette);
+      palette.showPopover();
+      action.setAttribute('aria-expanded','true');
+      const rect = action.getBoundingClientRect();
+      const bounds = selected.range.getBoundingClientRect();
+      const {width,height} = palette.getBoundingClientRect();
+      const above = rect.top - height - 7, below = rect.bottom + 7;
+      const upwards = rect.top < bounds.top;
+      const y = upwards && above >= 6 ? above : !upwards && below + height <= innerHeight - 6 ? below :
+        upwards ? Math.min(bounds.bottom + 7,innerHeight - height - 6) : Math.max(6,bounds.top - height - 7);
+      palette.style.left = Math.max(8,Math.min(rect.left,innerWidth - width - 8))+'px';
+      palette.style.top = Math.max(6,y)+'px';
+      if (keyboard) bar.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+    }
     function dismiss() {
+      hidePalette();
       clearTimeout(timer);
       clearTimeout(feedbackTimer);
+      feedbackTimer = null;
       observer.disconnect();
       action?.remove();
       action = null;
@@ -191,13 +308,48 @@
         logo.src = logoURL;
         action.append(logo);
       }
-      action.append(document.createTextNode(''));
-      label('saveExcerpt');
+      caption = document.createElement('span');
+      const arrow = document.createElement('span');
+      arrow.style.cssText = 'display:inline-block;width:6px;height:6px;margin:0 3px 0 7px;border:solid currentColor;border-width:1.4px 0 0 1.4px;transform:rotate(45deg);opacity:.7';
+      arrow.setAttribute('aria-hidden','true');
+      action.append(caption,arrow);
+      action.title = t('excerptStyle');
+      action.setAttribute('aria-expanded','false');
+      clearTimeout(feedbackTimer);
+      feedbackTimer = null;
+      updateAction(selected);
       for (const type of ['pointerdown','mousedown']) action.addEventListener(type, e => {
         e.preventDefault();
         e.stopPropagation();
       });
-      action.addEventListener('click',save);
+      action.addEventListener('pointerenter',event => {
+        if (!event.isTrusted || event.pointerType !== 'mouse') return;
+        if (!event.currentTarget.popover) event.currentTarget.style.backgroundColor = 'color-mix(in srgb,currentColor 8%,transparent)';
+        openPalette();
+      });
+      action.addEventListener('pointerleave',event => {
+        if (!event.currentTarget.popover) event.currentTarget.style.removeProperty('background-color');
+        leavePalette();
+      });
+      action.addEventListener('keydown',event => {
+        if (event.isTrusted && event.key === 'ArrowDown') {
+          event.preventDefault();
+          event.stopPropagation();
+          openPalette(true);
+        }
+      });
+      action.addEventListener('click',event => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.isTrusted || event.currentTarget !== action) return;
+        if (event.target === arrow) return openPalette();
+        // 防止快速双击在保存后立刻删除，或在删除后又存回去。
+        if (feedbackTimer) return;
+        if (menuUid) return deleteSelected();
+        openPalette();
+        save();
+      });
+      hidePalette();
       old?.remove();
       if (native) {
         const style = getComputedStyle(native.el);
@@ -233,7 +385,7 @@
     document.addEventListener('selectionchange',selectedTextChanged);
     document.addEventListener('pointerdown', e => {
       // 原生按钮按下时保留菜单宽度，避免松手前布局移动导致点击落空。
-      if (action?.contains(e.target) || (action && !action.popover && action.parentElement?.contains(e.target))) return;
+      if (e.target === palette || action?.contains(e.target) || (action && !action.popover && action.parentElement?.contains(e.target))) return;
       selecting = true;
       dismiss();
     },true);
@@ -243,7 +395,14 @@
       selectedTextChanged();
     },true);
     document.addEventListener('pointercancel', () => { selecting = false; },true);
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') dismiss(); },true);
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (palette) {
+        const focus = document.activeElement === palette;
+        hidePalette();
+        if (focus) action?.focus({preventScroll:true});
+      } else dismiss();
+    },true);
     window.addEventListener('scroll',dismiss,true);
     window.addEventListener('resize',dismiss);
 
@@ -268,7 +427,7 @@
             const container = scrollParent(root);
             const top = range.getBoundingClientRect().top + container.scrollTop - origin(container);
             const distance = Math.abs(row.top - top);
-            if (!found.has(row) || distance < found.get(row).distance) found.set(row,{range,container,top,distance});
+            if (!found.has(row) || distance < found.get(row).distance) found.set(row,{root,range,container,top,distance});
           }
         }
       }
@@ -279,7 +438,9 @@
     }
 
     const message = assistant + ',' + prompt;
-    let watched = new WeakSet(), frame, flashTimer, flashing;
+    let watched = new WeakSet(), frame, flashTimer, flashing, flashName;
+    let active = new Set();
+    const visible = new Map();
     const mutations = new MutationObserver(records => {
       if (frame) return;
       // 仅跟踪摘记所在消息的正文变化，以及虚拟滚动造成的消息增删和标识复用。
@@ -298,9 +459,20 @@
       watched = new WeakSet();
       const rows = session.rows;
       const found = matches(rows,watched);
-      const ranges = rows.map(row => found.get(row)?.range).filter(Boolean);
-      if (ranges.length) CSS.highlights.set('feishu-excerpt',new Highlight(...ranges));
-      else CSS.highlights.delete('feishu-excerpt');
+      const marks = new Map();
+      visible.clear();
+      for (const row of rows) {
+        const match = found.get(row);
+        if (!match) continue;
+        visible.set(row.uid,match);
+        const {line,color} = ink.styleOf(row);
+        const name = 'feishu-excerpt-'+line+'-'+color;
+        if (!marks.has(name)) marks.set(name,new Highlight());
+        marks.get(name).add(match.range);
+      }
+      for (const name of active) if (!marks.has(name)) CSS.highlights.delete(name);
+      for (const [name,mark] of marks) CSS.highlights.set(name,mark);
+      active = new Set(marks.keys());
       if (flashing) {
         const range = found.get(flashing)?.range;
         if (range) markJump(range);
@@ -319,12 +491,14 @@
     function clearFlash() {
       clearTimeout(flashTimer);
       flashing = null;
-      CSS.highlights.delete('feishu-excerpt-jump');
+      if (flashName) CSS.highlights.delete(flashName);
+      flashName = null;
     }
     function markJump(range) {
       const mark = new Highlight(range);
       mark.priority = 1;
-      CSS.highlights.set('feishu-excerpt-jump',mark);
+      flashName = 'feishu-excerpt-jump-'+ink.styleOf(flashing).color;
+      CSS.highlights.set(flashName,mark);
     }
     function flash(row,range) {
       if (!CSS.highlights || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -333,6 +507,6 @@
       markJump(range);
       flashTimer = setTimeout(clearFlash,700);
     }
-    return {navigate,remove,locate,flash};
+    return {navigate,remove,locate,flash,restyle,rootFor:row => visible.get(row.uid)?.root};
   };
 })();

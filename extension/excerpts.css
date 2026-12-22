@@ -1,7 +1,43 @@
-::highlight(feishu-excerpt) {
-  background-color: rgba(88, 211, 124, .28);
+/* 正文和目录共用颜色。Custom Highlight 只改变绘制效果，保留原始文本节点。 */
+:root {
+  --feishu-ink-pink: #e65875;
+  --feishu-fill-pink: rgba(255, 117, 143, .28);
+  --feishu-ink-purple: #9770eb;
+  --feishu-fill-purple: rgba(170, 133, 255, .30);
+  --feishu-ink-blue: #5088ed;
+  --feishu-fill-blue: rgba(106, 173, 255, .30);
+  --feishu-ink-green: #30ab6a;
+  --feishu-fill-green: rgba(88, 211, 124, .28);
+  --feishu-ink-yellow: #e69b26;
+  --feishu-fill-yellow: rgba(255, 200, 82, .36);
 }
 
-::highlight(feishu-excerpt-jump) {
-  background-color: rgba(22, 158, 74, .46);
-}
+::highlight(feishu-excerpt-highlight-pink) { background-color: var(--feishu-fill-pink); }
+::highlight(feishu-excerpt-underline-pink) { text-decoration: underline var(--feishu-ink-pink) 1.5px; }
+::highlight(feishu-excerpt-wavy-pink) { text-decoration: underline wavy var(--feishu-ink-pink) 1.5px; }
+::highlight(feishu-excerpt-strike-pink) { text-decoration: line-through var(--feishu-ink-pink) 1.5px; }
+::highlight(feishu-excerpt-jump-pink) { background-color: color-mix(in srgb, var(--feishu-ink-pink) 46%, transparent); }
+
+::highlight(feishu-excerpt-highlight-purple) { background-color: var(--feishu-fill-purple); }
+::highlight(feishu-excerpt-underline-purple) { text-decoration: underline var(--feishu-ink-purple) 1.5px; }
+::highlight(feishu-excerpt-wavy-purple) { text-decoration: underline wavy var(--feishu-ink-purple) 1.5px; }
+::highlight(feishu-excerpt-strike-purple) { text-decoration: line-through var(--feishu-ink-purple) 1.5px; }
+::highlight(feishu-excerpt-jump-purple) { background-color: color-mix(in srgb, var(--feishu-ink-purple) 46%, transparent); }
+
+::highlight(feishu-excerpt-highlight-blue) { background-color: var(--feishu-fill-blue); }
+::highlight(feishu-excerpt-underline-blue) { text-decoration: underline var(--feishu-ink-blue) 1.5px; }
+::highlight(feishu-excerpt-wavy-blue) { text-decoration: underline wavy var(--feishu-ink-blue) 1.5px; }
+::highlight(feishu-excerpt-strike-blue) { text-decoration: line-through var(--feishu-ink-blue) 1.5px; }
+::highlight(feishu-excerpt-jump-blue) { background-color: color-mix(in srgb, var(--feishu-ink-blue) 46%, transparent); }
+
+::highlight(feishu-excerpt-highlight-green) { background-color: var(--feishu-fill-green); }
+::highlight(feishu-excerpt-underline-green) { text-decoration: underline var(--feishu-ink-green) 1.5px; }
+::highlight(feishu-excerpt-wavy-green) { text-decoration: underline wavy var(--feishu-ink-green) 1.5px; }
+::highlight(feishu-excerpt-strike-green) { text-decoration: line-through var(--feishu-ink-green) 1.5px; }
+::highlight(feishu-excerpt-jump-green) { background-color: color-mix(in srgb, var(--feishu-ink-green) 46%, transparent); }
+
+::highlight(feishu-excerpt-highlight-yellow) { background-color: var(--feishu-fill-yellow); }
+::highlight(feishu-excerpt-underline-yellow) { text-decoration: underline var(--feishu-ink-yellow) 1.5px; }
+::highlight(feishu-excerpt-wavy-yellow) { text-decoration: underline wavy var(--feishu-ink-yellow) 1.5px; }
+::highlight(feishu-excerpt-strike-yellow) { text-decoration: line-through var(--feishu-ink-yellow) 1.5px; }
+::highlight(feishu-excerpt-jump-yellow) { background-color: color-mix(in srgb, var(--feishu-ink-yellow) 46%, transparent); }

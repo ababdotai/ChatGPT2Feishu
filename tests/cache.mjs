@@ -79,7 +79,9 @@ export async function checkCache(send, evaluate) {
       }
       visit('/c/topic-a',` + count + `);
     `);
-    for (const file of ['i18n.js','outline-cache.js','excerpts.js','outline.js']) {
+    const css = readFileSync(new URL('../extension/excerpts.css',import.meta.url),'utf8');
+    await run('document.head.appendChild(document.createElement("style")).textContent='+JSON.stringify(css));
+    for (const file of ['i18n.js','outline-cache.js','excerpt-style.js','excerpts.js','outline.js']) {
       const code = readFileSync(new URL('../extension/'+file,import.meta.url),'utf8');
       await run('((location)=>{'+code+'\n})(route)');
     }
@@ -112,6 +114,9 @@ export async function checkCache(send, evaluate) {
   assert.equal(cache.feishuMode,'visual');
   console.log('PASS 本地目录只保存提问预览与定位字段，排除回答、长提问尾部和搜索词，保留复制偏好');
 
+  await ui.click('.settings');
+  await ui.click('.jump-smooth');
+  assert.equal(await run('state().outlineJumpMode'),'smooth');
   await mount(4,true);
   const top = await run('main.scrollTop');
   ui = await view();
@@ -126,6 +131,11 @@ export async function checkCache(send, evaluate) {
     writeFileSync(process.env.OUTLINE_PREVIEW + '-cache' + suffix + '.png',Buffer.from(data,'base64'));
   };
   await previewCache('');
+  await ui.click('.settings');
+  assert.ok(await ui.read('$(".jump-smooth").getAttribute("aria-pressed")==="true"'));
+  assert.ok(await ui.read('!$(".search .settings") && $("header .settings").title==="目录设置" && !$(".settings-menu .cache").hidden && $(".settings-menu .jump-smooth")!==null'));
+  await previewCache('-jump');
+  await ui.click('.settings');
   await run(`
     main.addEventListener('scroll',function loadEarlier(){
       if(main.scrollTop>80) return;
@@ -135,13 +145,17 @@ export async function checkCache(send, evaluate) {
     });
   `);
   await ui.click('.item:first-child');
-  await wait(250);
+  await wait(850);
   assert.equal(await run('main.scrollTop'),0);
   assert.equal(await ui.read('$(".progress").textContent'),'1/8');
   assert.match(await ui.read('$(".item").title'),/TAIL_SECRET$/);
   await run("visit('/c/topic-b',2,'B')");
   ui = await view();
   assert.equal(await width(),224);
+  assert.ok(await ui.read('$(".jump-smooth").getAttribute("aria-pressed")==="true"'));
+  await run("chrome.storage.local.set({outlineJumpMode:'fast'})");
+  assert.ok(await ui.read('$(".jump-fast").getAttribute("aria-pressed")==="true"'));
+  console.log('PASS 跳转设置在刷新和话题切换后保留，跨标签页修改同步生效');
   await run('chrome.storage.local.set({outlineWidth:260})');
   await settle();
   assert.equal(await width(),260);
@@ -166,31 +180,31 @@ export async function checkCache(send, evaluate) {
   const snapshot = () => run("state()['outline:v1:topic-a']");
   const before = await snapshot();
   assert.equal(await ui.read('$(".cache").dataset.state'),'on');
-  await ui.click('.cache');
-  assert.ok(await ui.read('!$(".cache-menu").hidden && $(".cache-switch").getAttribute("aria-checked")==="true"'));
+  await ui.click('.settings');
+  assert.ok(await ui.read('!$(".settings-menu").hidden && $(".cache-switch").getAttribute("aria-checked")==="true"'));
   assert.match(await ui.read('$(".cache-status").textContent'),/8 条提问/);
   await previewCache('-menu');
   for (const type of ['keyDown','keyUp']) {
     await send('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   }
-  assert.ok(await ui.read('$(".cache-menu").hidden && !$("nav").hidden && $(".cache").matches(":focus")'));
-  await ui.click('.cache');
+  assert.ok(await ui.read('$(".settings-menu").hidden && !$("nav").hidden && $(".settings").matches(":focus")'));
+  await ui.click('.settings');
   await ui.click('header strong');
-  assert.ok(await ui.read('$(".cache-menu").hidden'));
-  await ui.click('.cache');
+  assert.ok(await ui.read('$(".settings-menu").hidden'));
+  await ui.click('.settings');
   await ui.click('.cache-clear');
   await ui.click('.cache-cancel');
-  await ui.click('.cache');
-  assert.ok(await ui.read('$(".cache-menu").hidden'));
+  await ui.click('.settings');
+  assert.ok(await ui.read('$(".settings-menu").hidden'));
   assert.deepEqual(await snapshot(),before);
-  await ui.click('.cache');
+  await ui.click('.settings');
   await ui.click('.cache-switch');
   assert.equal(await ui.read('$(".cache").dataset.state'),'off');
   assert.deepEqual(await snapshot(),{disabled:true,rows:before.rows});
   await mount(4,true);
   ui = await view();
   assert.equal(await ui.read('rows.length'),4);
-  await ui.click('.cache');
+  await ui.click('.settings');
   assert.match(await ui.read('$(".cache-status").textContent'),/保留 8 条/);
   await previewCache('-paused');
   await ui.click('.cache-switch');
@@ -199,8 +213,8 @@ export async function checkCache(send, evaluate) {
   await ui.click('.cache-clear');
   assert.deepEqual(await snapshot(),before);
   await ui.click('.cache-confirm');
-  assert.ok(await ui.read('$(".cache-menu").hidden'));
-  console.log('PASS 缓存按钮只开关菜单，Esc、点外部和取消均不删除，暂停保留快照，恢复合并目录，单独确认后才清除');
+  assert.ok(await ui.read('$(".settings-menu").hidden'));
+  console.log('PASS 设置按钮只开关菜单，Esc、点外部和取消均不删除，暂停保留快照，恢复合并目录，单独确认后才清除');
   assert.deepEqual(await run("state()['outline:v1:topic-a']"),{disabled:true});
   await mount(4,true);
   ui = await view();
@@ -219,7 +233,7 @@ export async function checkCache(send, evaluate) {
   console.log('PASS 拖动时仅预览，松手全局保存，刷新、话题切换、跨页更新、关闭单话题缓存、悬停与点击展开均共用宽度');
   assert.equal(await ui.read('rows.length'),4);
   assert.equal(await ui.read('$(".cache").dataset.state'),'off');
-  await ui.click('.cache');
+  await ui.click('.settings');
   assert.ok(await ui.read('$(".cache-actions").hidden'));
   await ui.click('.cache-switch');
   assert.equal(await run("state()['outline:v1:topic-a'].rows.length"),4);
@@ -228,7 +242,8 @@ export async function checkCache(send, evaluate) {
 
   await run("visit('/c/topic-a?temporary-chat=true',2,'Temp')");
   ui = await view();
-  assert.ok(await ui.read('$(".cache").hidden && rows.length===2'));
+  await ui.click('.settings');
+  assert.ok(await ui.read('$(".cache").hidden && !$(".settings-menu").hidden && $(".jump-fast").getClientRects().length && rows.length===2'));
   await run("visit('/',1,'Home')");
   ui = await view();
   assert.ok(await ui.read('$(".cache").hidden && rows.length===1'));
@@ -239,7 +254,7 @@ export async function checkCache(send, evaluate) {
   await wait(400);
   assert.ok(await ui.read('$(".cache").classList.contains("failed") && rows.length===3'));
   await run('rejectWrites=false');
-  await ui.click('.cache');
+  await ui.click('.settings');
   assert.equal(await run("state()['outline:v1:blocked']"),undefined);
   assert.ok(await ui.read('$(".cache-switch").hidden && $(".cache-clear").hidden && !$(".cache-retry").hidden'));
   await previewCache('-error');
@@ -251,7 +266,7 @@ export async function checkCache(send, evaluate) {
   assert.ok(await ui.read('$(".cache").classList.contains("failed") && rows.length===1'));
   assert.equal(await run("state()['outline:v1:topic-a'].rows.length"),4);
   await run('rejectReads=false');
-  await ui.click('.cache');
+  await ui.click('.settings');
   assert.equal(await ui.read('rows.length'),1);
   await ui.click('.cache-retry');
   assert.equal(await ui.read('rows.length'),4);
@@ -280,7 +295,7 @@ export async function checkCache(send, evaluate) {
   await mount(4,true);
   const ref = '[data-message-id="A-6"] + div';
   const save = '[data-feishu-excerpt]';
-  const marks = (name = 'feishu-excerpt') =>
+  const marks = (name = 'feishu-excerpt-highlight-green') =>
     run(`Array.from(CSS.highlights.get('${name}') || [], range => range.toString())`);
   const point = async selector => run(`(() => {
     const box=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
@@ -320,7 +335,7 @@ export async function checkCache(send, evaluate) {
   assert.equal(await run('native.firstChild.textContent'),'已摘记');
   assert.equal(await run('native.firstChild.firstElementChild?.naturalWidth'),48);
   assert.deepEqual(await marks(),['Latency']);
-  assert.deepEqual(await marks('feishu-excerpt-jump'),[]);
+  assert.deepEqual(await marks('feishu-excerpt-jump-green'),[]);
   assert.equal((await run('getSelection().toString()')).trim(),'Latency');
   await press(save);
   const saved = await run("state()['excerpts:v1:topic-a']");
@@ -331,6 +346,32 @@ export async function checkCache(send, evaluate) {
   await run("ask.id='native-ask'");
   await press('#native-ask');
   assert.equal(await run('asks'),1);
+
+  // 第二个 Latency 已摘记。选中它的一部分或首个同名词时，不提供删除。
+  await run("getSelection().setBaseAndExtent(answer.querySelector('b').firstChild,0,answer.querySelector('b').firstChild,4)");
+  await settle();
+  assert.equal(await run('native.firstChild.textContent'),'摘记');
+  await run('getSelection().setBaseAndExtent(answer.firstChild,0,answer.firstChild,7)');
+  await settle();
+  assert.equal(await run('native.firstChild.textContent'),'摘记');
+  await press(save);
+  assert.equal(await run("state()['excerpts:v1:topic-a'].length"),2);
+  await run('getSelection().removeAllRanges()');
+  await settle();
+  await run('getSelection().setBaseAndExtent(answer.firstChild,7,answer.firstChild,0)');
+  await settle();
+  assert.equal(await run('native.firstChild.textContent'),'删除摘记');
+  assert.equal(await run('native.firstChild.getAttribute("aria-label")'),'删除摘记');
+  await run('native.firstChild.click()');
+  assert.equal(await run("state()['excerpts:v1:topic-a'].length"),2);
+  await press(save);
+  assert.equal(await run('native.firstChild.textContent'),'已删除');
+  await press(save);
+  assert.deepEqual(await run("state()['excerpts:v1:topic-a']"),saved);
+  assert.deepEqual(await marks(),['Latency']);
+  assert.ok(await run("Array.from(CSS.highlights.get('feishu-excerpt-highlight-green'))[0].startContainer.parentElement === answer.querySelector('b')"));
+  console.log('PASS 重选完整摘记显示删除，部分选区保留摘记入口，逆向选择、同词不同位置、脚本点击与快速连点不误删');
+
   await run('getSelection().removeAllRanges(); native.remove()');
   await settle();
   assert.equal(await run('native.childElementCount'),2);
@@ -360,12 +401,23 @@ export async function checkCache(send, evaluate) {
   assert.equal(await ui.read('$(".quote").textContent'),'Latency');
   await ui.click('.quote');
   await settle();
-  assert.ok(await run("Array.from(CSS.highlights.get('feishu-excerpt'))[0].startContainer.parentElement === answer.querySelector('b')"));
-  assert.deepEqual(await marks('feishu-excerpt-jump'),['Latency']);
+  assert.ok(await run("Array.from(CSS.highlights.get('feishu-excerpt-highlight-green'))[0].startContainer.parentElement === answer.querySelector('b')"));
+  assert.deepEqual(await marks('feishu-excerpt-jump-green'),['Latency']);
   await wait(820);
-  assert.deepEqual(await marks('feishu-excerpt-jump'),[]);
+  assert.deepEqual(await marks('feishu-excerpt-jump-green'),[]);
   assert.deepEqual(await marks(),['Latency']);
   console.log('PASS 摘记随正文刷新和重绘恢复，跳转时只强调目标一次，结束后保留原文标记');
+  await run('main.scrollTop=0');
+  await settle();
+  await ui.click('.excerpts');
+  await ui.click('.settings');
+  await ui.click('.jump-smooth');
+  await run("const steps=[]; const record=()=>steps.push(main.scrollTop); main.addEventListener('scroll',record)");
+  await ui.click('.quote');
+  await wait(800);
+  assert.ok(await run('steps.length>4 && main.scrollTop>1000'));
+  await run("main.removeEventListener('scroll',record); chrome.storage.local.set({outlineJumpMode:'fast'})");
+  console.log('PASS 摘记列表中的平滑设置生效，从页首连续滚动至摘记原文');
   await run("visit('/c/topic-b',3,'B')");
   await settle();
   assert.deepEqual(await marks(),[]);
@@ -385,7 +437,7 @@ export async function checkCache(send, evaluate) {
   await ui.click('.excerpts');
   await ui.click('.quote');
   await wait(480);
-  assert.ok(await run("Array.from(CSS.highlights.get('feishu-excerpt'))[0].startContainer.parentElement === document.querySelector('"+ref+" b')"));
+  assert.ok(await run("Array.from(CSS.highlights.get('feishu-excerpt-highlight-green'))[0].startContainer.parentElement === document.querySelector('"+ref+" b')"));
   assert.ok(await ui.read('$("nav").hidden'));
   console.log('PASS 摘记按话题隔离，关闭目录缓存及刷新后仍能查看，点击后定位重复短语的正确一处并支持已卸载轮次');
 
@@ -407,7 +459,7 @@ export async function checkCache(send, evaluate) {
   await ui.click('.excerpts');
   assert.match(await ui.read('$(".quote").textContent'),/^before\s+Latency$/);
   await ui.click('.quote');
-  assert.deepEqual(await marks('feishu-excerpt-jump'),['beforeLatency']);
+  assert.deepEqual(await marks('feishu-excerpt-jump-green'),['beforeLatency']);
   assert.deepEqual(await marks(),['beforeLatency','Latency']);
   await ui.click('.excerpts');
   await send('Input.insertText',{text:'before'});
@@ -421,11 +473,11 @@ export async function checkCache(send, evaluate) {
   await ui.click('.remove');
   assert.equal(await run("state()['excerpts:v1:topic-a'].length"),1);
   assert.deepEqual(await marks(),['Latency']);
-  assert.deepEqual(await marks('feishu-excerpt-jump'),[]);
+  assert.deepEqual(await marks('feishu-excerpt-jump-green'),[]);
   await ui.click('.remove');
   await ui.click('.remove');
   assert.equal(await run("state()['excerpts:v1:topic-a'].length"),0);
-  assert.ok(await run("!CSS.highlights.has('feishu-excerpt')"));
+  assert.ok(await run("!CSS.highlights.has('feishu-excerpt-highlight-green')"));
   assert.ok(await ui.read('$(".excerpts").hidden && !$(".list").hidden'));
   console.log('PASS 原生菜单缺席时独立摘记，支持跨节点选区、过滤、返回目录、二次确认删除与空列表收起');
 
@@ -446,7 +498,7 @@ export async function checkCache(send, evaluate) {
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await ui.click('.excerpts');
   await ui.click('.quote');
-  assert.deepEqual(await marks('feishu-excerpt-jump'),[]);
+  assert.deepEqual(await marks('feishu-excerpt-jump-green'),[]);
   assert.deepEqual(await marks(),['A 提问 6']);
   await send('Emulation.setEmulatedMedia',{features:[]});
   await run("chrome.storage.local.set({'excerpts:v1:topic-a':[]})");
@@ -485,4 +537,126 @@ export async function checkCache(send, evaluate) {
   ui=await outlineControls(send,settle);
   assert.ok(await ui.read('$(".excerpts").hidden && !$(".quote")'));
   console.log('PASS 新版回复与英文选区菜单兼容，临时摘记不落盘，原文改变时保留摘记并提示，切换聊天后清空');
+
+  // 真实悬停并连续选择两个属性，模拟扩展存储返回速度慢于操作。
+  await mount(4,true);
+  const storageRows = () => run("state()['excerpts:v1:topic-a']");
+  const chooseStyles = async () => {
+    await run("getSelection().selectAllChildren(document.querySelector('[data-message-id=reply6]'))");
+    await wait(210);
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',...await point(save)});
+    await settle();
+    return outlineControls(send,settle,'[data-feishu-palette]');
+  };
+  await run(`
+    const firstReply = document.querySelector('${ref}');
+    firstReply.dataset.messageId='reply6';
+    firstReply.textContent='Selected sentence';
+    firstReply.parentElement.after(firstReply);
+    firstReply.style.cssText='margin-top:-180px;height:180px';
+  `);
+  await settle();
+  let picker = await chooseStyles();
+  assert.equal(await picker.read('this.querySelectorAll("button").length'),9);
+  for (const [value,expected] of [['light','rgb(255, 255, 255)'],['dark','rgb(50, 50, 52)']]) {
+    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value}]});
+    await settle();
+    assert.equal(await picker.read('getComputedStyle($(".ink-tools")).backgroundColor'),expected);
+  }
+  await send('Emulation.setEmulatedMedia',{features:[]});
+  await picker.read('($("[data-line=wavy]").click(),true)');
+  assert.deepEqual(await storageRows(),[]);
+  await run('pause=100');
+  await picker.click('[data-line=wavy]');
+  await picker.click('[data-color=pink]');
+  await wait(290);
+  await run('pause=0');
+  const [picked] = await storageRows();
+  assert.deepEqual([picked.line,picked.color,picked.id,picked.chapter.id],['wavy','pink','reply6','A-6']);
+  assert.doesNotMatch(JSON.stringify(picked),/A 提问|ASSISTANT_SECRET/);
+  assert.deepEqual(await marks('feishu-excerpt-wavy-pink'),['Selected sentence']);
+  await run('getSelection().removeAllRanges()');
+  await settle();
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:10,y:100});
+  picker = await chooseStyles();
+  assert.equal(await run("document.querySelector('[data-feishu-excerpt]').textContent"),'删除摘记');
+  assert.ok(await picker.read('$("[data-line=wavy][aria-pressed=true]") && !!$("[data-color=pink][aria-pressed=true]")'));
+  await picker.click('[data-color=blue]');
+  assert.equal(await run("document.querySelector('[data-feishu-excerpt]').textContent"),'删除摘记');
+  assert.equal((await storageRows()).length,1);
+  assert.deepEqual(await marks('feishu-excerpt-wavy-pink'),[]);
+  assert.deepEqual(await marks('feishu-excerpt-wavy-blue'),['Selected sentence']);
+  console.log('PASS 悬停展开四种笔型五种颜色，脚本点击不保存，快速连点不丢样式，重选相同文字更新原记录');
+
+  // 旧摘记没有样式或章节字段。提问与回答 ID 不同也能归入同一章节。
+  await run(`
+    getSelection().removeAllRanges();
+    const excerptKey = 'excerpts:v1:topic-a';
+    const legacy = i => ({id:'A-'+i,uid:'old'+i,text:'A 提问 '+i,top:i*240,offset:0,answer:false});
+    chrome.storage.local.set({[excerptKey]:[...state()[excerptKey],legacy(6),legacy(5)]});
+  `);
+  await settle();
+  ui = await outlineControls(send,settle);
+  await ui.move('.excerpts');
+  assert.deepEqual(await ui.read('Array.from(this.querySelectorAll(".chapter"),g=>[g.querySelector(".label").textContent,g.querySelectorAll(".quote").length])'),
+    [['A 提问 6',2],['A 提问 5',1]]);
+  assert.ok(await ui.read('$(".ink-edit").getBoundingClientRect().left > $(".chapter-title .number").getBoundingClientRect().left'));
+  assert.ok(await ui.read('$(".quote span").getBoundingClientRect().left > $(".chapter-title .label").getBoundingClientRect().left'));
+  assert.deepEqual(await marks(),['A 提问 6','A 提问 5']);
+  await ui.click('.excerpts');
+  await send('Input.insertText',{text:'提问 6'});
+  await settle();
+  assert.equal(await ui.read('$(".count").textContent'),'2/3');
+  await ui.click('.clear');
+  await ui.click('.ink-edit');
+  assert.ok(await ui.read('parseFloat(getComputedStyle($("[data-color=blue]"),"::before").width)>14'));
+  for (const line of ['underline','strike','highlight','wavy']) {
+    await ui.click('[data-line='+line+']');
+    for (const color of ['green','pink','blue','yellow','purple']) {
+      await ui.click('[data-color='+color+']');
+      const row = (await storageRows())[0];
+      assert.deepEqual([row.uid,row.line,row.color],[picked.uid,line,color]);
+      assert.deepEqual((await marks('feishu-excerpt-'+line+'-'+color))[0],'Selected sentence');
+      assert.ok(await ui.read('!!$("[data-color='+color+'][aria-pressed=true]") && !!$("[data-line='+line+'][aria-pressed=true]")'));
+      const css = await ui.read('$(".quote span").getAttribute("style")');
+      assert.ok(css.includes('-'+color+')'));
+      assert.ok(css.includes({underline:'underline',strike:'line-through',wavy:'wavy',highlight:'background-color'}[line]));
+    }
+  }
+  await ui.click('.ink-edit');
+  await ui.click('.quote');
+  await wait(230);
+  assert.deepEqual(await marks('feishu-excerpt-jump-purple'),['Selected sentence']);
+  await mount(4,true);
+  await run(`
+    const restoredReply = document.querySelector('${ref}');
+    restoredReply.dataset.messageId='reply6';
+    restoredReply.textContent='Selected sentence';
+  `);
+  await settle();
+  assert.deepEqual(await marks('feishu-excerpt-wavy-purple'),['Selected sentence']);
+  ui=await outlineControls(send,settle);
+  await ui.move('.excerpts');
+  assert.match(await ui.read('$(".ink-edit").title'),/波浪线.*紫色/);
+  await ui.click('.chapter:last-child .chapter-title');
+  await wait(550);
+  assert.ok(await ui.read('$("nav").hidden'));
+  assert.ok(await run('main.scrollTop < main.scrollHeight-main.clientHeight'));
+  console.log('PASS 20 种样式同步显示在原文和摘记列表，兼容旧摘记，按提问合并、搜索和跳转，刷新保留样式');
+
+  await run("main.scrollTop=main.scrollHeight; restoredReply.prepend('Additional text ')");
+  await settle();
+  await run("const span=restoredReply.lastChild; getSelection().setBaseAndExtent(span,0,span,span.length); rejectWrites=true");
+  await wait(240);
+  assert.equal(await run("document.querySelector('[data-feishu-excerpt]').textContent"),'删除摘记');
+  await press(save);
+  assert.equal((await storageRows()).length,3);
+  assert.deepEqual(await marks('feishu-excerpt-wavy-purple'),['Selected sentence']);
+  assert.match(await run("document.querySelector('[data-feishu-excerpt]').textContent"),/删除失败/);
+  await run('rejectWrites=false');
+  await press(save);
+  assert.deepEqual(await marks('feishu-excerpt-wavy-purple'),[]);
+  assert.equal((await storageRows()).length,2);
+  assert.equal(await ui.read('$(".excerpts span").textContent'),'2');
+  console.log('PASS 重载后原文偏移仍能按当前标记删除，独立菜单删除失败保留摘记，重试成功后同步更新高亮和列表');
 }

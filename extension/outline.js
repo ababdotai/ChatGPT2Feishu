@@ -4,6 +4,7 @@
   const i18n = globalThis.FeishuI18n;
   const cacheAPI = globalThis.FeishuOutlineCache;
   const {t} = i18n;
+  const ink = globalThis.FeishuExcerptStyle;
   const prompt = '[data-message-author-role="user"],[data-turn="user"],[data-chatgpt-user-message],[class~="group/user-message"],.user-message-bubble-color';
   const virtual = '[data-virtualized-turn]';
   const marker = prompt + ',' + virtual;
@@ -182,28 +183,26 @@
     .resize[data-dragging]::before{background:var(--ink)}
     header,footer,.search{display:flex;align-items:center;flex:none}
     header{position:relative;gap:5px;padding:12px 12px 10px 18px}
-    header>svg{margin-right:2px;width:18px;height:18px}
-    header:has(.cache:not([hidden]))>svg{display:none}
     strong{font-size:.875rem;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .count{margin:0 auto 0 2px;color:var(--muted);background:var(--hover);padding:0 6px;
       min-width:21px;line-height:21px;text-align:center;border-radius:999px}
-    .number,.empty,.cache[data-state=off]{color:var(--muted)}
-    .cache{position:relative}
-    .cache[aria-expanded=true]{background:var(--active)}
-    .cache[data-state=off]::after{content:"";position:absolute;width:21px;height:1.5px;
+    .number,.empty,.cache[data-state=off] .cache-icon{color:var(--muted)}
+    .settings[aria-expanded=true]{background:var(--active)}
+    .cache{border-top:1px solid var(--line);padding-top:5px}
+    .cache-icon{position:relative;display:grid;place-items:center;flex:none;width:20px;height:20px}
+    .cache[data-state=off] .cache-icon::after{content:"";position:absolute;width:21px;height:1.5px;
       transform:rotate(45deg);background:currentColor;box-shadow:0 0 0 1.5px var(--bg);border-radius:2px}
-    .cache-badge{position:absolute;bottom:1px;right:1px;display:grid;place-items:center;width:12px;height:12px;
+    .cache-badge{position:absolute;bottom:-2px;right:-3px;display:grid;place-items:center;width:11px;height:11px;
       border-radius:50%;color:white;background:light-dark(#178353,#16704b);box-shadow:0 0 0 1.5px var(--bg)}
     .cache-badge svg{width:11px;height:11px;stroke-width:3}
-    .cache.failed,.cache.failed + .cache-menu .cache-status{color:light-dark(#ad4000,#ffae7a)}
-    .cache.failed .cache-badge{background:#c5530a}
-    .cache.failed .cache-badge svg{display:none}
-    .cache.failed .cache-badge::before{content:"!";font:bold 10px/1 system-ui}
-    .cache-menu{position:absolute;z-index:2;top:calc(100% - 4px);right:8px;width:min(236px,100% - 16px);
-      max-height:calc(52dvh - 36px);overflow:auto;padding:6px;background:var(--bg);
+    .cache.failed .cache-status{color:light-dark(#ad4000,#ffae7a);padding-top:6px}
+    .settings-menu{position:absolute;z-index:2;top:calc(100% - 4px);right:8px;width:min(248px,100% - 16px);
+      max-height:calc(52dvh - 36px);overflow:auto;overscroll-behavior:contain;padding:6px;background:var(--bg);
       border:1px solid var(--line);border-radius:18px;box-shadow:0 2px 6px #00000009,0 8px 26px #00000016}
-    .cache-menu button{border:0;box-shadow:none;padding:5px 9px;border-radius:12px;text-align:start}
-    .cache-switch{width:100%;justify-content:space-between;font-weight:500}
+    .settings-menu button{border:0;box-shadow:none;background:none}
+    .cache button{padding:5px 9px;border-radius:12px;text-align:start}
+    .cache-switch{width:100%;font-weight:600;gap:8px}
+    .cache-switch .cache-track{margin-left:auto}
     .cache-track{flex:none;width:30px;border-radius:20px;padding:2px;background:var(--muted)}
     .cache-track::before{content:"";display:block;width:14px;height:14px;border-radius:50%;background:white}
     .cache-switch[aria-checked=true] .cache-track{background:light-dark(#178353,#168653)}
@@ -220,6 +219,9 @@
     .search:focus-within{border-color:var(--ring);box-shadow:0 0 0 2px var(--active)}
     .search label{display:flex;align-items:center;flex:1;min-width:0;gap:9px}
     .search label:has(+ .clear:not([hidden]))::after{content:"";height:16px;border-right:1px solid var(--line)}
+    .jump-title{font-weight:600;margin:6px 9px 8px}
+    .jump-options{margin:0 6px}
+    .jump-hint{font-size:12px;color:var(--muted);margin:7px 9px 9px}
     input{outline:none;color:var(--ink);width:100%;min-width:0;height:39px;font-size:13px;text-overflow:ellipsis}
     input::-webkit-search-cancel-button{display:none}
     input::placeholder{color:var(--muted)}
@@ -233,17 +235,31 @@
     .item[aria-current],.item[aria-current]:hover{background:var(--active);font-weight:550}
     .item[aria-current] .number{color:inherit;font-weight:700}
     .empty{text-align:center;font-size:13px;margin:auto}
-    .views{display:flex;margin:0 12px 9px;padding:3px;border-radius:999px;background:var(--hover);flex:none}
-    .views button{flex:1;min-width:0;min-height:28px;color:var(--muted);font-size:12px;font-weight:500}
-    .views button[aria-pressed=true]{color:var(--ink);background:var(--bg);box-shadow:0 1px 4px #0001}
+    .views,.jump-options{display:flex;padding:3px;border-radius:999px;background:var(--hover);flex:none}
+    .views{margin:0 12px 9px}
+    :is(.views,.jump-options) button{flex:1;min-width:0;min-height:28px;color:var(--muted);font-size:12px;font-weight:500}
+    :is(.views,.jump-options) button[aria-pressed=true]{color:var(--ink);background:var(--bg);box-shadow:0 1px 4px #0001}
     .excerpts-list{padding:0 10px 12px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
-    .excerpt{display:flex;align-items:flex-start;gap:2px;padding:6px 0}
-    .excerpt+.excerpt{border-top:1px solid var(--line)}
-    .quote{position:relative;display:block;min-width:0;flex:1;text-align:start;border-radius:12px;
-      padding:7px 6px 7px 16px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
-    .quote::before{content:"";position:absolute;inset:9px auto 9px 5px;width:3px;background:var(--pressed);border-radius:2px}
-    .quote:hover::before{background:var(--muted)}
-    .remove{color:var(--muted);margin-top:2px}
+    .chapter+.chapter{border-top:1px solid var(--line);padding-top:7px;margin-top:6px}
+    .chapter-title{width:100%;border-radius:12px;text-align:start;justify-content:start;align-items:start;
+      padding:6px;gap:8px;font-weight:600;line-height:1.55}
+    .chapter-title .number{display:block;padding:1px 6px;line-height:18px;border-radius:8px;
+      font-size:11px;flex:none;color:var(--muted);background:var(--active)}
+    .chapter-title:disabled{color:var(--muted);font-weight:400}
+    .excerpt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:2px;
+      padding-block:2px;padding-inline-start:clamp(10px,6.5cqw,22px)}
+    .quote{display:block;min-width:0;text-align:start;border-radius:12px;padding:6px 4px;
+      white-space:pre-wrap;text-wrap:pretty;overflow-wrap:anywhere;line-height:1.85}
+    .quote span{text-underline-offset:3px;text-decoration-skip-ink:none}
+    .quote mark{box-shadow:inset 0 0 0 1px #b88b274a}
+    .ink-edit,.remove{color:var(--muted);margin-top:2px;min-width:30px}
+    .ink-edit svg{width:18px;height:18px}
+    .ink-edit[aria-expanded=true]{background:var(--active);color:var(--ink)}
+    .excerpt .ink-tools{grid-column:1/-1;margin:2px 0 5px;--size:clamp(24px,8.6cqw,26px)}
+    @container (max-width:202px){
+      .excerpt{gap:0;padding-inline-start:8px}.ink-edit,.remove{min-width:24px}.excerpts-list{padding-inline:6px}
+    }
+    ${ink.css}
     .remove svg{width:15px;height:15px}
     .remove.confirm{background:light-dark(#fff0eb,#542722);color:light-dark(#b43018,#ffc2ae)}
     .remove.confirm:enabled:hover{background:light-dark(#ffe5dc,#69362d)}
@@ -251,7 +267,7 @@
     footer button{font-size:12px;font-weight:500;flex:1 0 auto;padding:0 7px;gap:4px;white-space:nowrap}
     footer button svg{width:15px;height:15px}
     footer .scan{background:var(--hover)}
-    footer .scan:enabled:hover,.cache[aria-expanded=true]:enabled:hover{background:var(--active)}
+    footer .scan:enabled:hover,.settings[aria-expanded=true]:enabled:hover{background:var(--active)}
     :host([lang=en]) footer{gap:4px;padding-inline:10px}
     :host([lang=en]) footer button{padding-inline:4px}
     @container (width > 280px){:host([lang=en]) footer button svg{display:none}}
@@ -262,7 +278,6 @@
     }
     @container (max-width:246px){
       header{flex-wrap:wrap;padding:10px;gap:4px}
-      header>svg{display:none}
       strong{flex-basis:100%;padding:0 4px}
       .search{margin-inline:8px;gap:4px;padding-left:9px}
       .search label{gap:5px}
@@ -286,6 +301,7 @@
     firstPrompt:'M5 4h14M12 20V8m-6 6 6-6 6 6', latest:'M5 20h14M12 4v12m-6-6 6 6 6-6',
     pinOutline:'M8 4h8m-7 0v6l-4 4v1h14v-1l-4-4V4m-3 11v6',
     cache:'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0M4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
+    settings:'M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
     closeOutline:'M6 6l12 12M6 18 18 6',
     searchPrompts:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6'
   };
@@ -303,7 +319,7 @@
     const el = element('button', parent, cls);
     el.type = 'button';
     if (name) icon(el, name);
-    if (!el.closest('.cache,.cache-menu')) el.addEventListener('mousedown', e => e.preventDefault());
+    if (!el.closest('.settings,.settings-menu')) el.addEventListener('mousedown', e => e.preventDefault());
     el.addEventListener('click', e => {
       e.stopPropagation();
       if (e.isTrusted) action();
@@ -329,28 +345,37 @@
   grip.setAttribute('aria-orientation','vertical');
   grip.setAttribute('aria-controls',panel.id);
   const header = element('header', panel);
-  icon(header, 'outline');
   const title = element('strong', header);
   title.dir = 'auto';
   const count = element('span', header, 'count');
-  const cacheButton = button(header, 'cache', toggleCacheMenu, 'cache');
-  const cacheBadge = element('span', cacheButton, 'cache-badge');
-  cacheBadge.setAttribute('aria-hidden', 'true');
-  icon(cacheBadge, 'confirm');
-  const cacheMenu = element('div', header, 'cache-menu');
-  cacheMenu.hidden = true;
-  cacheMenu.id = 'cache-menu';
-  cacheMenu.setAttribute('role', 'dialog');
-  cacheButton.setAttribute('aria-haspopup', 'dialog');
-  cacheButton.setAttribute('aria-controls', cacheMenu.id);
-  cacheButton.setAttribute('aria-expanded', 'false');
-  const cacheSwitch = button(cacheMenu, 'cache-switch', () => changeCache(cache.disabled ? 'enable' : 'pause'));
+  const settingsButton = button(header, 'settings', toggleSettings, 'settings');
+  const settingsMenu = element('div', header, 'settings-menu');
+  settingsMenu.hidden = true;
+  settingsMenu.id = 'settings-menu';
+  settingsMenu.setAttribute('role', 'dialog');
+  settingsButton.setAttribute('aria-haspopup', 'dialog');
+  settingsButton.setAttribute('aria-controls', settingsMenu.id);
+  settingsButton.setAttribute('aria-expanded', 'false');
+
+  const jumpTitle = element('div', settingsMenu, 'jump-title');
+  const jumpOptions = element('div', settingsMenu, 'jump-options');
+  const fast = button(jumpOptions, 'jump-fast', () => saveJumpMode('fast'));
+  const smooth = button(jumpOptions, 'jump-smooth', () => saveJumpMode('smooth'));
+  const jumpHint = element('div', settingsMenu, 'jump-hint');
+
+  const cacheSection = element('div', settingsMenu, 'cache');
+  const cacheSwitch = button(cacheSection, 'cache-switch', () => changeCache(cache.disabled ? 'enable' : 'pause'));
   cacheSwitch.setAttribute('role', 'switch');
+  const cacheIcon = element('span', cacheSwitch, 'cache-icon');
+  cacheIcon.setAttribute('aria-hidden', 'true');
+  icon(cacheIcon, 'cache');
+  const cacheBadge = element('span', cacheIcon, 'cache-badge');
+  icon(cacheBadge, 'confirm');
   const cacheLabel = element('span', cacheSwitch);
   element('span', cacheSwitch, 'cache-track');
-  const cacheStatus = element('div', cacheMenu, 'cache-status');
+  const cacheStatus = element('div', cacheSection, 'cache-status');
   cacheStatus.setAttribute('aria-live', 'polite');
-  const cacheActions = element('div', cacheMenu, 'cache-actions');
+  const cacheActions = element('div', cacheSection, 'cache-actions');
   const cacheRetry = button(cacheActions, 'cache-retry', () => changeCache('retry'));
   const cacheClear = button(cacheActions, 'cache-clear', () => confirmClear(true), 'remove');
   const cacheClearLabel = element('span', cacheClear);
@@ -395,6 +420,28 @@
   const storage = globalThis.chrome?.storage;
   const minWidth = 168, maxWidth = 640;
   let preferredWidth, drag;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let jumpMode;
+  function updateJumpMode() {
+    const animated = jumpMode === 'smooth';
+    fast.setAttribute('aria-pressed', String(!animated));
+    smooth.setAttribute('aria-pressed', String(animated));
+    jumpHint.textContent = t(reducedMotion.matches ? 'jumpReduced' : 'jumpHint');
+  }
+  reducedMotion.addEventListener('change', updateJumpMode);
+  async function saveJumpMode(mode) {
+    jumpMode = mode;
+    updateJumpMode();
+    closeSettings();
+    settingsButton.focus({preventScroll:true});
+    if (!storage?.local) return;
+    try {
+      await storage.local.set({outlineJumpMode:mode});
+    } catch {
+      note.textContent = t('jumpNotSaved');
+      note.hidden = false;
+    }
+  }
   function displayWidth(width) {
     if (width) panel.style.setProperty('--outline-width', width + 'px');
     else panel.style.removeProperty('--outline-width');
@@ -406,9 +453,19 @@
   if (storage?.local) {
     storage.onChanged.addListener((changes, area) => {
       if (area === 'local' && changes.outlineWidth) receiveWidth(changes.outlineWidth.newValue);
+      if (area === 'local' && changes.outlineJumpMode) {
+        jumpMode = changes.outlineJumpMode.newValue || 'fast';
+        updateJumpMode();
+      }
     });
     storage.local.get('outlineWidth').then(({outlineWidth}) => {
       if (preferredWidth === undefined) receiveWidth(outlineWidth);
+    }).catch(() => {});
+    storage.local.get('outlineJumpMode').then(({outlineJumpMode}) => {
+      if (jumpMode === undefined) {
+        jumpMode = outlineJumpMode || 'fast';
+        updateJumpMode();
+      }
     }).catch(() => {});
   }
   async function saveWidth(width) {
@@ -481,20 +538,17 @@
     describe(pin, value ? 'unpinOutline' : 'pinOutline');
   }
   function showCacheState() {
-    cacheButton.hidden = !cache || viewingExcerpts;
-    if (cacheButton.hidden) return closeCacheMenu();
+    cacheSection.hidden = !cache;
+    if (!cache) return;
     const busy = cache.loading || cache.switching;
     if (!cache.disabled && note.textContent === t('cacheCleared')) note.hidden = true;
     const state = busy ? 'pending' : cache.failed ? 'failed' : cache.disabled ? 'off' :
       cache.count ? 'on' : 'pending';
     const message = state === 'pending' ? t('cachePending') : cache.failed ? t('cacheFailed') :
       cache.disabled ? (cache.count ? t('cachePaused',cache.count) : t('cacheOff')) : t('cacheOn',cache.count);
-    cacheButton.dataset.state = state;
-    cacheButton.classList.toggle('failed', state === 'failed');
-    cacheBadge.hidden = state !== 'on' && state !== 'failed';
-    cacheButton.title = t('cacheTitle') + ' · ' + message;
-    cacheButton.setAttribute('aria-label', cacheButton.title);
-    cacheMenu.setAttribute('aria-label', t('cacheTitle'));
+    cacheSection.dataset.state = state;
+    cacheSection.classList.toggle('failed', state === 'failed');
+    cacheBadge.hidden = state !== 'on';
     cacheSwitch.hidden = !!cache.failed;
     cacheSwitch.setAttribute('aria-checked', String(!cache.disabled));
     cacheSwitch.disabled = busy;
@@ -506,18 +560,19 @@
     cacheClear.hidden = !!cache.failed || !cacheConfirm.hidden;
     cacheClear.disabled = cacheConfirm.disabled = busy;
   }
-  function closeCacheMenu() {
-    if (cacheMenu.hidden) return;
-    cacheMenu.hidden = true;
+  function closeSettings() {
+    if (settingsMenu.hidden) return;
+    settingsMenu.hidden = true;
     cacheCancel.hidden = cacheConfirm.hidden = true;
-    cacheButton.setAttribute('aria-expanded', 'false');
+    settingsButton.setAttribute('aria-expanded', 'false');
   }
-  function toggleCacheMenu() {
-    if (!cacheMenu.hidden) return closeCacheMenu();
+  function toggleSettings() {
+    if (!settingsMenu.hidden) return closeSettings();
     showCacheState();
-    cacheMenu.hidden = false;
-    cacheButton.setAttribute('aria-expanded', 'true');
-    (cache.failed ? cacheRetry : cacheSwitch).focus({preventScroll:true});
+    settingsMenu.hidden = false;
+    settingsButton.setAttribute('aria-expanded', 'true');
+    settingsMenu.scrollTop = 0;
+    (jumpMode === 'smooth' ? smooth : fast).focus({preventScroll:true});
   }
   function confirmClear(confirming) {
     cacheClear.hidden = confirming;
@@ -526,7 +581,7 @@
   }
   async function changeCache(mode) {
     const active = cache;
-    if (!active || active.loading || active.switching || cacheMenu.hidden) return;
+    if (!active || active.loading || active.switching || settingsMenu.hidden) return;
     cacheCancel.hidden = cacheConfirm.hidden = true;
     const change = mode === 'retry' ? active.load() : active.configure(mode, items);
     showCacheState();
@@ -541,10 +596,10 @@
       if (active !== cache) return;
     }
     showCacheState();
-    if (cacheMenu.hidden) return;
+    if (settingsMenu.hidden) return;
     if (mode === 'clear' && !active.failed) {
-      closeCacheMenu();
-      cacheButton.focus({preventScroll:true});
+      closeSettings();
+      settingsButton.focus({preventScroll:true});
       note.textContent = t('cacheCleared');
       note.hidden = false;
     } else (active.failed ? cacheRetry : cacheSwitch).focus({preventScroll:true});
@@ -581,6 +636,12 @@
   }
   function localize() {
     host.lang = i18n.locale;
+    jumpTitle.textContent = t('jumpAnimation');
+    describe(settingsButton, 'outlineSettings');
+    settingsMenu.setAttribute('aria-label', t('outlineSettings'));
+    fast.textContent = t('jumpFast');
+    smooth.textContent = t('jumpSmooth');
+    updateJumpMode();
     cacheLabel.textContent = t('cacheTitle');
     cacheRetry.textContent = t('cacheRetry');
     cacheClearLabel.textContent = t('cacheClear');
@@ -623,6 +684,7 @@
 
   function changeView(excerpts) {
     if (viewingExcerpts === excerpts) return;
+    editing = null;
     interrupt();
     viewingExcerpts = excerpts;
     input.value = '';
@@ -631,7 +693,10 @@
     saved.setAttribute('aria-expanded',String(!panel.hidden && excerpts));
     footer.hidden = excerpts;
     excerptsList.hidden = !excerpts;
-    if (!excerpts) excerptsList.replaceChildren();
+    if (!excerpts) {
+      firstExcerpt = null;
+      excerptsList.replaceChildren();
+    }
     localize();
     if (!panel.hidden) filter();
   }
@@ -646,18 +711,97 @@
       note.hidden = false;
     }
   }
+  // 章节复用目录里的标题，摘记只额外记录对应提问的标识和位置。
+  // 同一轮的回答和提问可能在两个独立的 article 里，也可能拥有不同的消息 ID。
+  function promptFor(root) {
+    if (!root?.isConnected) return;
+    return mounted.findLast(item => item.node?.isConnected &&
+      (item.node.contains(root) || item.node.compareDocumentPosition(root) & Node.DOCUMENT_POSITION_FOLLOWING));
+  }
+  function chapterFor(root) {
+    const item = promptFor(root);
+    if (item) return {id:item.id,hint:item.hint,top:Math.round(item.top)};
+  }
+  function chapterOf(entry) {
+    const key = entry.chapter || entry;
+    const direct = key.id && items.find(item => item.id === key.id);
+    if (direct) return direct;
+    const mountedPrompt = promptFor(excerpts.rootFor(entry));
+    if (mountedPrompt && (!entry.chapter?.id || !mountedPrompt.id || entry.chapter.id === mountedPrompt.id)) return mountedPrompt;
+    if (entry.chapter?.id) return;
+    if (key.hint) {
+      const hinted = items.find(item => item.hint === key.hint);
+      if (hinted) return hinted;
+    }
+    if (entry.chapter) return items.find(item => Math.abs(item.top-key.top) < 4);
+    // 老摘记没有章节字段，最后再尝试按原来的滚动坐标恢复。
+    return items.findLast(item => item.top <= entry.top + 1);
+  }
+
+  let editing, firstExcerpt;
+  function closeEditor() {
+    editing = null;
+    excerptsList.querySelector('.ink-tools')?.remove();
+    excerptsList.querySelector('.ink-edit[aria-expanded=true]')?.setAttribute('aria-expanded','false');
+  }
+  function showEditor(row,entry,edit) {
+    editing = entry.uid;
+    edit.setAttribute('aria-expanded','true');
+    const picker = ink.picker(entry,async patch => {
+      try { await excerpts.restyle(entry.uid,patch); }
+      catch {
+        filter();
+        note.hidden = false;
+        note.textContent = t('styleError');
+      }
+    });
+    row.append(picker);
+    return picker;
+  }
   function filterExcerpts(query) {
     list.hidden = true;
+    const focus = root.activeElement?.closest('.ink-tools') && root.activeElement.dataset;
+    const scrollTop = excerptsList.scrollTop;
     excerptsList.replaceChildren();
+    const groups = new Map();
+    let matches = 0;
+    firstExcerpt = null;
     for (const entry of entries) {
+      const item = chapterOf(entry);
+      const title = item?.text || t('unloadedTurn');
       const hit = entry.text.toLowerCase().indexOf(query);
-      if (hit < 0) continue;
-      const row = element('div', excerptsList, 'excerpt');
+      if (hit < 0 && !title.toLowerCase().includes(query)) continue;
+      const key = item || entry.chapter?.id || entry.id || entry.hint || entry.uid;
+      if (!groups.has(key)) {
+        const chapter = element('section',excerptsList,'chapter');
+        const heading = button(chapter,'chapter-title',() => jump(item.index));
+        heading.disabled = !item;
+        heading.title = title;
+        if (item) element('span',heading,'number',String(item.index + 1).padStart(2,'0'));
+        element('span',heading,'label',title).dir = 'auto';
+        groups.set(key,chapter);
+      }
+      matches++;
+      firstExcerpt ||= entry;
+      const row = element('div',groups.get(key),'excerpt');
+      const edit = button(row,'ink-edit',() => {
+        const open = editing === entry.uid;
+        closeEditor();
+        if (!open) {
+          const picker = showEditor(row,entry,edit);
+          picker.scrollIntoView({block:'nearest',behavior:'instant'});
+        }
+      });
+      edit.setAttribute('aria-expanded','false');
       const quote = button(row, 'quote', () => jumpToExcerpt(entry));
       quote.dir = 'auto';
-      quote.append(entry.text.slice(0,hit));
-      if (query) element('mark',quote,'',entry.text.slice(hit,hit+query.length));
-      quote.append(entry.text.slice(hit+query.length));
+      const text = element('span',quote);
+      ink.decorate(entry,edit,text);
+      if (query && hit >= 0) {
+        text.append(entry.text.slice(0,hit));
+        element('mark',text,'',entry.text.slice(hit,hit+query.length));
+        text.append(entry.text.slice(hit+query.length));
+      } else text.textContent = entry.text;
       const remove = button(row,'remove',async () => {
         if (!remove.classList.contains('confirm')) {
           remove.classList.add('confirm');
@@ -676,8 +820,14 @@
         catch { note.hidden = false; note.textContent = t('excerptDeleteError'); }
       },'remove');
       describe(remove,'removeExcerpt');
+      if (editing === entry.uid) showEditor(row,entry,edit);
     }
-    const matches = excerptsList.childElementCount;
+    if (!excerptsList.querySelector('.ink-tools')) editing = null;
+    if (focus?.line || focus?.color) {
+      const key = focus.line ? 'line' : 'color';
+      excerptsList.querySelector('[data-'+key+'="'+focus[key]+'"]')?.focus({preventScroll:true});
+    }
+    excerptsList.scrollTop = scrollTop;
     count.textContent = query ? matches + '/' + entries.length : entries.length;
     empty.hidden = !!matches;
     excerptsList.hidden = !matches;
@@ -715,8 +865,9 @@
   function expand(show, focus = true, excerpts = false) {
     clearTimeout(closeTimer);
     if (!show) {
+      closeEditor();
       endResize();
-      closeCacheMenu();
+      closeSettings();
     }
     const wasHidden = panel.hidden;
     panel.hidden = !show;
@@ -751,7 +902,7 @@
   host.addEventListener('pointerleave', () => {
     if (panel.hidden || dock.hidden || pinned || drag) return;
     closeTimer = setTimeout(() => {
-      if (!panel.matches(':focus-within') && !pinned && !scanning && !drag) expand(false, false);
+      if (!panel.matches(':focus-within') && !pinned && !scanning && !seeking && !drag) expand(false, false);
     }, 200);
   });
   document.addEventListener('keydown', e => {
@@ -795,6 +946,7 @@
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   let seeking, scanning;
   function cancelJump() {
+    seeking?.cancel?.();
     seeking = null;
     note.hidden = true;
   }
@@ -802,25 +954,81 @@
     scroller.scrollTo({top, behavior:'instant'});
   }
 
-  const excerpts = globalThis.FeishuExcerpts?.({prompt,turnInfo,scrollParent,origin,changed:excerptsChanged});
+  // 仅手动跳转走动画。补全目录、恢复位置和虚拟列表的探测滚动仍即时完成。
+  function moveTo(job, container, destination) {
+    const target = () => Math.max(0, Math.min(destination(), container.scrollHeight - container.clientHeight));
+    const from = container.scrollTop, to = target();
+    const distance = Math.abs(to - from);
+    if (jumpMode !== 'smooth' || reducedMotion.matches || distance < 4) {
+      container.scrollTo({top:to, behavior:'instant'});
+      return true;
+    }
+    // 用屏数归一化。跨一屏约 380ms，跨十屏约 690ms，极长距离也不超过 920ms。
+    const screens = distance / Math.max(1, container.clientHeight);
+    const duration = 160 + 760 * (1 - 1 / Math.sqrt(1 + screens));
+    return new Promise(resolve => {
+      let id, position = from, previous = 0;
+      const start = performance.now();
+      job.cancel = () => {
+        cancelAnimationFrame(id);
+        resolve(false);
+      };
+      function tick(now) {
+        if (job !== seeking || page !== location.pathname || !container.isConnected) {
+          if (job === seeking) cancelJump();
+          else resolve(false);
+          return;
+        }
+        const p = Math.max(0, (now - start) / duration);
+        const end = target();
+        if (p >= 1 || previous >= 1 || reducedMotion.matches || jumpMode !== 'smooth') {
+          container.scrollTo({top:end, behavior:'instant'});
+          job.cancel = null;
+          resolve(true);
+          return;
+        }
+        // 五次平滑插值在两端的速度和加速度都为零。目标重排时只修正剩余路程。
+        const eased = p * p * p * (10 + p * (6 * p - 15));
+        position += (end - position) * (eased - previous) / (1 - previous);
+        previous = eased;
+        container.scrollTo({top:position, behavior:'instant'});
+        id = requestAnimationFrame(tick);
+      }
+      id = requestAnimationFrame(tick);
+    });
+  }
+
+  const excerpts = globalThis.FeishuExcerpts?.({prompt,turnInfo,scrollParent,origin,chapterFor,changed:excerptsChanged});
   async function jumpToExcerpt(entry) {
     stopScan(false);
     cancelJump();
     if (!scroller || page !== location.pathname) return;
-    const job = seeking = {};
     const before = scroller.scrollTop;
     let found = excerpts.locate(entry);
+    if (found && !pinned) expand(false);
+    const job = seeking = {};
     if (!found) {
       note.textContent = t('locating');
       note.hidden = false;
       // 首尾屏的记录位置可能恰好被钳制为当前 scrollTop，需移动窗口才能触发重新挂载。
-      scroll(entry.top - scroller.clientHeight * .4);
+      const estimate = entry.top - Math.max(inset(scroller), scroller.clientHeight * .3);
+      if (!await moveTo(job, scroller, () => estimate)) return;
       if (scroller.scrollTop === before) scroll(before + (before ? -1 : 1) * scroller.clientHeight * .5);
       for (let i=0; i<12 && !found; i++) {
         await wait(i < 3 ? 50 : 140);
         if (job !== seeking || page !== location.pathname || !scroller) return;
         found = excerpts.locate(entry);
       }
+    }
+    if (found) {
+      const {container,range,top} = found;
+      const destination = () => {
+        const offset = range.startContainer.isConnected && !range.collapsed
+          ? range.getBoundingClientRect().top + container.scrollTop - origin(container) : top;
+        return offset - Math.max(inset(container), container.clientHeight * .3);
+      };
+      if (!await moveTo(job, container, destination)) return;
+      found = excerpts.locate(entry);
     }
     seeking = null;
     if (!found) {
@@ -830,10 +1038,8 @@
       return;
     }
     note.hidden = true;
-    if (!pinned) expand(false);
-    const {range,container,top} = found;
-    container.scrollTo({top:top - Math.max(inset(container),container.clientHeight * .3),behavior:'instant'});
-    excerpts.flash(entry,range);
+    if (!panel.hidden && !pinned) expand(false);
+    excerpts.flash(entry,found.range);
   }
 
   // 旧节点已被卸载时，先回到上次测得的位置。等页面重新挂载目标，
@@ -843,23 +1049,32 @@
     cancelJump();
     const item = items[index];
     if (!item || !scroller || page !== location.pathname) return;
+    const ready = () => item.node?.isConnected && !item.placeholder;
+    if ((bottom || ready()) && !panel.hidden && !pinned) expand(false);
+    const job = seeking = {};
     if (bottom) {
-      if (!pinned) expand(false);
-      scroll(scroller.scrollHeight);
+      const container = scroller;
+      if (!await moveTo(job, container, () => container.scrollHeight)) return;
+      seeking = null;
       landed = undefined;
       track();
       return;
     }
-    const job = seeking = {};
-    const ready = () => item.node?.isConnected && !item.placeholder;
+    if (ready()) scroller = scrollParent(item.node);
+    const container = scroller;
+    const destination = () => (ready() ?
+      container.scrollTop + item.node.getBoundingClientRect().top - origin(container) : item.top) - inset(container);
     if (!ready()) {
       note.textContent = t('locating');
       note.hidden = false;
+    }
+    if (!await moveTo(job, container, destination)) return;
+    if (!ready()) {
       for (let step = 0; step < 12 && !ready(); step++) {
-        if (step === 0 || step % 3 === 0) {
+        if (step && step % 3 === 0) {
           let top = item.top - inset(scroller);
           // 变高的回答可能令旧坐标偏出窗口。根据已挂载范围逐屏纠偏。
-          if (step && mounted.length) {
+          if (mounted.length) {
             const first = mounted[0], last = mounted.at(-1);
             if (item.index < first.index) top = Math.min(top, first.top - scroller.clientHeight * .8);
             if (item.index > last.index) top = Math.max(top, last.top + scroller.clientHeight * .8);
@@ -869,6 +1084,7 @@
         await wait(step < 3 ? 50 : 140);
         if (job !== seeking || page !== location.pathname || !scroller) return;
       }
+      if (ready() && !await moveTo(job, container, destination)) return;
     }
     seeking = null;
     if (!ready()) {
@@ -880,11 +1096,9 @@
     note.hidden = true;
     if (!panel.hidden && !pinned) expand(false);
     const node = item.node;
-    scroller = scrollParent(node);
-    scroll(scroller.scrollTop + node.getBoundingClientRect().top - origin(scroller) - inset(scroller));
     landed = scroller.scrollTop;
     select(item.index);
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!reducedMotion.matches) {
       const bubble = node.querySelector('.user-message-bubble-color,.whitespace-pre-wrap') || node;
       bubble.animate([{outline:'2px solid #4285f4aa',outlineOffset:'3px'},
                       {outline:'2px solid transparent',outlineOffset:'6px'}], {duration:950});
@@ -950,16 +1164,18 @@
     if (e.isComposing) return;
     if (e.key === 'Escape') {
       e.preventDefault();
-      if (cacheMenu.hidden) expand(false);
-      else {
-        closeCacheMenu();
-        cacheButton.focus({preventScroll:true});
-      }
+      if (!settingsMenu.hidden) {
+        closeSettings();
+        settingsButton.focus({preventScroll:true});
+      } else if (editing) {
+        const trigger = excerptsList.querySelector('.ink-edit[aria-expanded=true]');
+        closeEditor();
+        trigger?.focus({preventScroll:true});
+      } else expand(false);
     } else if (e.key === 'Enter' && e.target === input) {
       e.preventDefault();
       if (viewingExcerpts) {
-        const entry = entries.find(row => row.text.toLowerCase().includes(input.value.trim().toLowerCase()));
-        if (entry) jumpToExcerpt(entry);
+        if (firstExcerpt) jumpToExcerpt(firstExcerpt);
       } else jump(items.findIndex(item => !item.button.hidden));
     } else if (['ArrowDown','ArrowUp'].includes(e.key) && (e.target === input || e.target.matches('.item,.quote'))) {
       e.preventDefault();
@@ -972,10 +1188,12 @@
   });
   for (const type of ['pointerdown','focusin']) {
     root.addEventListener(type, e => {
-      if (!cacheMenu.contains(e.target) && !cacheButton.contains(e.target)) closeCacheMenu();
+      if (!settingsMenu.contains(e.target) && !settingsButton.contains(e.target)) closeSettings();
     }, true);
     document.addEventListener(type, e => {
-      if (e.target !== host) closeCacheMenu();
+      if (e.target !== host) {
+        closeSettings();
+      }
     }, true);
   }
   document.addEventListener('pointerdown', e => {
@@ -1075,7 +1293,7 @@
         item.button.title = item.labelText.slice(0,512);
       });
       list.replaceChildren(...items.map(item => item.button));
-      if (!panel.hidden && !viewingExcerpts) filter();
+      if (!panel.hidden) filter();
     }
     // 其他标签页的快照可能只覆盖部分轮次。有新增才回写合并结果，避免来回覆盖滚动位置。
     if (received ? items.filter(item => item.text).length > received : changed) cache?.update(items);
@@ -1116,6 +1334,7 @@
   window.addEventListener('resize', schedule);
   window.addEventListener('languagechange', () => {
     localize();
+    if (viewingExcerpts && !panel.hidden) filter();
     schedule();
   });
   localize();
