@@ -3,6 +3,6 @@
     "message": "ChatGPT2Feishu · 複製到飛書或 Markdown"
   },
   "extensionDescription": {
-    "message": "將 ChatGPT 回覆複製到飛書文件，或儲存為 Markdown。保留段落結構、表格和程式碼縮排，盡量保留 TeX 公式與 Mermaid 原始碼。全部在本機處理。"
+    "message": "在 ChatGPT 裡選取文字儲存摘記，從右側目錄跳回原文或提問。將回覆複製到飛書文件或 Markdown，保留表格和程式碼縮排，盡量保留 TeX 公式與 Mermaid 原始碼。全部在本機處理。"
   }
 }

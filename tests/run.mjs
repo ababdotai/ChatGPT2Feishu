@@ -6,11 +6,15 @@ import {join} from 'node:path';
 import {strict as assert} from 'node:assert';
 import {once} from 'node:events';
 import {checkTurns} from './turns.mjs';
+import {checkOutline} from './outline.mjs';
+import {checkCache} from './cache.mjs';
 
 const manifest = JSON.parse(readFileSync(new URL('../extension/manifest.json', import.meta.url)));
 assert.equal(manifest.manifest_version, 3);
 assert.deepEqual(manifest.content_scripts.map(it => it.matches), [['https://chatgpt.com/*', 'https://chat.openai.com/*']]);
 assert.deepEqual(manifest.permissions,['storage']);
+assert.deepEqual(manifest.content_scripts[0].css,['excerpts.css']);
+assert.ok(manifest.content_scripts[0].js.includes('excerpts.js'));
 assert.deepEqual(manifest.web_accessible_resources,[{
   resources:[manifest.icons['48']], matches:manifest.content_scripts[0].matches
 }]);
@@ -94,7 +98,8 @@ async function hover(selector) {
 async function simulateLanguage(language) {
   // 只在临时浏览器的离线样例内替换只读属性，不改本机或浏览器设置。
   await evaluate(`Object.defineProperty(navigator,'language',{value:${JSON.stringify(language)},configurable:true});
-    window.dispatchEvent(new Event('languagechange')); frames(3)`);
+    window.dispatchEvent(new Event('languagechange'));
+    new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))))`);
 }
 async function captureDemo(filenameBase) {
   if (!filenameBase) return;
@@ -295,8 +300,10 @@ try {
   assert.equal(await evaluate('calls.length'),12);
   console.log('PASS 指针移开、滚动或公式卸载后浮层收起，悬停本身不写入');
   await checkTurns(send, manifest);
+  await checkOutline(send, evaluate, simulateLanguage);
+  await checkCache(send, evaluate);
   assert.deepEqual(unexpected, []);
-  console.log(`全部通过，共 ${results.length} 项页面测试，另含清单检查、点击流程和新版结构隔离环境回归。`);
+  console.log(`全部通过，共 ${results.length} 项页面测试，另含清单检查、点击流程、新版结构隔离环境、对话目录、本地缓存与摘记回归。`);
 } finally {
   if (browser.pid && browser.exitCode === null) {
     const closed = once(browser, 'exit');

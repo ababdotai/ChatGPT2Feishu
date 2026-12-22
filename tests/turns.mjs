@@ -20,20 +20,23 @@ export async function checkTurns(send, manifest) {
   const isolated = expr => evalJS(expr, executionContextId);
   await isolated(`
     globalThis.writes = [];
-    globalThis.preferences = {saved:[]};
+    globalThis.preferences = {
+      saved:[], listeners:new Set(),
+      change(changes,area) {for (const listener of this.listeners) listener(changes,area);}
+    };
     globalThis.chrome ??= {};
     globalThis.uiLanguage = 'zh-Hans-CN';
     Object.defineProperty(navigator,'language',{value:'en-US'});
     Object.defineProperty(chrome,'i18n',{value:{getUILanguage(){return uiLanguage;}}});
     Object.defineProperty(chrome,'storage',{value:{
       local:{
-        async get(key) {return {[key]:'visual'};},
+        async get(key) {return key === 'feishuMode' ? {feishuMode:'visual'} : {};},
         async set(value) {
           preferences.saved.push(value);
           preferences.change({feishuMode:{newValue:value.feishuMode}},'local');
         }
       },
-      onChanged:{addListener(fn){ preferences.change = fn; }}
+      onChanged:{addListener(fn){ preferences.listeners.add(fn); }}
     }});
     Object.defineProperty(navigator, 'clipboard', {value: Object.freeze({
       async writeText(text) { writes.push({text}); },
@@ -85,6 +88,7 @@ export async function checkTurns(send, manifest) {
   }
 
   await checkRows(['rowA','rowB']);
+  assert.equal(await evalJS('document.querySelectorAll("[data-feishu-outline]").length'), 1);
   console.log('PASS 新版结构冷启动，两个回复各一组，未误挂用户、代码或图表按钮');
   async function expectMode(name) {
     const {root} = await send('DOM.getDocument',{depth:-1,pierce:true});

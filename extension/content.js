@@ -129,33 +129,39 @@
     const sheet = document.createElement('style');
     sheet.textContent = `
       :host{display:inline-flex;align-items:center;flex:none;user-select:none;color:inherit;
-        font:500 13px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+        font:500 13px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+        --line:color-mix(in srgb,currentColor 10%,transparent);
+        --hover:color-mix(in srgb,currentColor 5%,transparent)}
       button{font:inherit;cursor:pointer;display:inline-flex;align-items:center;color:inherit;
-        background:none;border:0;white-space:nowrap;border-radius:8px;padding:0 8px;height:32px}
-      .main span,.options{opacity:.76}
-      .main:hover span,.main:focus-visible span{opacity:1}
+        background:none;border:0;white-space:nowrap;border-radius:999px;padding:0 11px;height:32px;box-sizing:border-box}
+      .main{border:1px solid var(--line)}
+      .markdown{margin-right:6px}
+      @media(prefers-reduced-motion:no-preference){button,.choice label{transition:background-color .14s}}
       .logo{width:19px;height:19px;flex:none;margin-right:4px;pointer-events:none}
       .extra{white-space:pre}
       :host([lang="en"]) .menu{width:340px}
-      button:hover,button:focus-visible,button[aria-expanded=true]{opacity:1;background:color-mix(in srgb,currentColor 9%,transparent)}
-      button:focus-visible{outline:2px solid #3989ee;outline-offset:-2px}
-      .feishu{padding-right:3px}
-      .options{padding:0 5px}
-      .options::before{content:"";width:6px;height:6px;transform:rotate(225deg);border:solid currentColor;border-width:0 1.6px 1.6px 0;margin:3px 2px 0}
+      button:hover,button:focus-visible,button[aria-expanded=true]{background:var(--hover)}
+      button:active{background:var(--line)}
+      button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+      .feishu{border-right:0;border-radius:999px 0 0 999px;padding-right:3px}
+      .options{border-left:0;border-radius:0 999px 999px 0;padding:0 10px 0 6px}
+      .options::before{content:"";width:6px;height:6px;transform:rotate(225deg);border:solid currentColor;
+        border-width:0 1.6px 1.6px 0;margin:3px 2px 0;opacity:.65}
       .options.below[aria-expanded=true]::before{transform:rotate(45deg);margin:0 2px 3px}
       [popover]{position:fixed;inset:auto;margin:0;box-sizing:border-box;background:#fff;color:#202124;
-        max-width:calc(100vw - 24px);border:1px solid #8883;border-radius:14px;box-shadow:0 6px 24px #0002;font:inherit}
+        max-width:calc(100vw - 24px);border:1px solid var(--line);border-radius:20px;box-shadow:0 6px 24px #0002;font:inherit}
       .menu{padding:6px;width:316px;max-height:calc(100vh - 16px);overflow-y:auto}
       .choice{display:flex;align-items:stretch}
-      .choice button{flex:1;min-width:0;height:auto;align-items:start;flex-direction:column;gap:3px;padding:9px 10px;white-space:normal;text-align:left}
+      .choice button{flex:1;min-width:0;height:auto;align-items:start;flex-direction:column;gap:3px;padding:9px 10px;
+        white-space:normal;text-align:left;border-radius:14px}
       .choice label{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;cursor:pointer;
-        width:46px;border-radius:8px;font-size:10px;color:#1c64d8}
-      .choice label:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
+        width:46px;border-radius:14px;font-size:10px;color:#1c64d8}
+      .choice label:hover{background:var(--hover)}
       .choice input{margin:0;width:16px;height:16px;cursor:pointer;accent-color:#2370fb;color-scheme:light dark}
       .choice input:not(:checked)+span{visibility:hidden}
       @media(prefers-color-scheme:dark){.choice label{color:#8fbaff}}
-      .source{border-radius:9px}
-      .source button{padding:0 10px;height:29px;font-size:12px}
+      .source{border-radius:999px}
+      .source button{padding:0 12px;height:30px;font-size:12px}
       small{font-weight:400;font-size:12px;opacity:.7}
       .status{bottom:28px;left:50%;transform:translateX(-50%);padding:10px 16px;pointer-events:none;width:max-content}
       @media(prefers-color-scheme:dark){[popover]{background:#262626;color:#f5f5f5;border-color:#fff2}}

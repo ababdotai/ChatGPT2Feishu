@@ -1,0 +1,7 @@
+::highlight(feishu-excerpt) {
+  background-color: rgba(88, 211, 124, .28);
+}
+
+::highlight(feishu-excerpt-jump) {
+  background-color: rgba(22, 158, 74, .46);
+}

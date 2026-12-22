@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'none'; require-trusted-types-for 'script'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>网页加载耗时分析</title>
+<link rel="stylesheet" href="../extension/excerpts.css">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.8 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#202124;background:white}
+  header{height:60px;padding:0 24px;display:flex;gap:10px;align-items:center;border-bottom:1px solid #8882}
+  header span{margin-left:auto;font-size:13px;color:#777}
+  main{overflow-y:auto;height:calc(100dvh - 60px);padding:0 24px;scrollbar-width:thin}
+  article{max-width:660px;margin:36px auto 52px}
+  .bubble{border-radius:22px;padding:9px 18px;background:#f3f4f6;margin:0 0 24px auto;width:fit-content;max-width:85%}
+  h2{font-size:20px;margin:0 0 10px}
+  p{margin:10px 0}
+  pre{background:#f7f8fa;padding:16px 20px;border-radius:14px;white-space:pre-wrap;font:14px/1.6 ui-monospace,monospace}
+  .sr-only{position:absolute;clip-path:inset(50%)}
+  @media(prefers-color-scheme:dark){
+    body{background:#1d1e20;color:#eee}header span{color:#bbb}.bubble,pre{background:#2a2c30}
+  }
+  @media(max-width:600px){header{padding:0 12px;font-size:14px}header span{font-size:12px}main{padding:0 16px}}
+</style>
+<header><img src="../docs/brand/logo.svg" width="32" height="32" alt=""><strong>ChatGPT2Feishu</strong><span>对话目录 · 离线演示</span></header>
+<main>
+  <article data-testid="conversation-turn-1">
+    <div data-message-author-role="user"><div class="bubble">怎么分析一次网页加载为什么慢？</div></div>
+    <div data-message-author-role="assistant">
+      <h2>先看时间花在哪一步</h2>
+      <p>打开浏览器开发者工具的 Network 面板，重新加载页面。先找主文档，再顺着瀑布图查看影响首屏的资源。</p>
+      <ol><li>请求发出后，等了多久才收到第一个字节？</li><li>样式、脚本和首屏图片什么时候开始下载？</li><li>资源到齐后，主线程又忙了多久？</li></ol>
+      <p>保留一次完整记录，后面每改一处都可以拿它作对照。</p>
+    </div>
+  </article>
+  <article data-virtualized-turn>
+    <div data-turn-key="two"><div data-talvt-turn-state><div data-turn-transcript>
+      <div class="group/user-message"><h5 class="sr-only">你说</h5>
+        <div class="group/user-message"><div class="bubble">如何记录一组可比较的加载时间？</div><button hidden>复制</button></div>
+      </div>
+      <div data-turn-response><div data-chatgpt-assistant-response><div data-response-body>
+        <h2>固定条件，重复测量</h2>
+        <p>使用同一台机器、同一浏览器版本和相同的网络条件。把首次打开和缓存命中分开记录，每一组都保留原始耗时。</p>
+        <p>比如，下面是同一页面在冷缓存下的五次测量，单位为毫秒。</p>
+        <pre>1240   1320   1180   3910   1250</pre>
+      </div></div></div>
+    </div></div></div>
+  </article>
+  <article>
+    <div data-turn="user"><div data-message-author-role="user"><div class="bubble user-message-bubble-color">平均值和中位数，该看哪个？</div></div></div>
+    <div data-message-author-role="assistant">
+      <h2>典型体验看中位数</h2>
+      <p>这五次加载中，有四次耗时在 1.2 秒左右，只有一次接近 4 秒。把数据从小到大排列，取正中间的数，就得到了中位数。</p>
+      <pre>1.18    1.24    1.25    1.32    3.91    秒</pre>
+      <p>中位数是 <strong>1.25 秒</strong>，平均值是 <strong>1.78 秒</strong>。那次 3.91 秒的加载拉高了平均值，值得单独追查。</p>
+    </div>
+  </article>
+  <article>
+    <div data-chatgpt-user-message class="bubble">用 Python 算一下这两个指标</div>
+    <div data-message-author-role="assistant">
+      <p>直接使用标准库中的 <code>statistics</code> 模块即可。</p>
+      <pre>from statistics import mean, median
+
+times = [1240, 1320, 1180, 3910, 1250]
+print(mean(times))    # 1780
+print(median(times))  # 1250</pre>
+      <p>输入和结果的单位都是毫秒。</p>
+    </div>
+  </article>
+  <article>
+    <div data-message-author-role="user" class="bubble">那次特别慢的请求要删掉吗？</div>
+    <div data-message-author-role="assistant">
+      <h2>先保留原始记录</h2>
+      <p>回到那次加载的瀑布图。找出和另外四次差异最大的阶段，看看是否发生了额外的重定向、连接重试或请求排队。</p>
+      <p>如果确认那一次使用了不同的网络设置，可以单独列出数据和原因。假如慢请求是正常使用的一部分，就应该保留。</p>
+    </div>
+  </article>
+  <article>
+    <div data-message-author-role="user" class="bubble">怎样判断缓存有没有生效？</div>
+    <div data-message-author-role="assistant">
+      <p>打开 Network 面板，确认允许使用缓存。连续访问同一页面两次，比较同一资源的请求记录。</p>
+      <ul><li>直接命中内存或磁盘缓存时，通常不需要重新传输文件内容。</li>
+        <li>如果服务器返回 304，说明浏览器和服务器核对后复用了本地副本。</li></ul>
+    </div>
+  </article>
+  <article>
+    <div data-message-author-role="user" class="bubble">帮我列一份复测清单</div>
+    <div data-message-author-role="assistant">
+      <ol><li>固定测试环境，记录前后两个版本。</li><li>分别测量冷缓存和热缓存。</li>
+      <li>保留每次耗时、瀑布图和异常说明。</li><li>对比中位数，并检查慢请求的耗时分布。</li></ol>
+    </div>
+  </article>
+  <article>
+    <div data-message-author-role="user" class="bubble">最后用一句话概括这组数据</div>
+    <div data-message-author-role="assistant"><p>五次加载的中位数为 1.25 秒，其中一次耗时 3.91 秒，原因仍需排查。</p></div>
+  </article>
+</main>
+<script src="../extension/i18n.js"></script>
+<script src="../extension/excerpts.js"></script>
+<script src="../extension/outline.js"></script>
+</html>
