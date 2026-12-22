@@ -1,7 +1,7 @@
 (() => {
   'use strict';
-  const {t} = globalThis.FeishuI18n;
-  const skip = 'style,script,noscript,template,iframe,object,embed,link,meta,button,textarea,input,select,nav,[role="button"],[role="toolbar"],[data-feishu-copy],.sr-only,.katex-html,.line-numbers,.linenumber,[hidden],[inert]';
+  const {t} = globalThis.RefinedChatGPTI18n;
+  const skip = 'style,script,noscript,template,iframe,object,embed,link,meta,button,textarea,input,select,nav,[role="button"],[role="toolbar"],[data-refined-chatgpt-copy],.sr-only,.katex-html,.line-numbers,.linenumber,[hidden],[inert]';
   const mathSelector = '.katex-display,.katex,.katex-mathml,mjx-container,math,[data-tex],[data-latex],[data-math]';
   const mermaidSelector = '.mermaid,[data-mermaid-source],[data-type="mermaid"],[data-chatgpt-mermaid-preview],[data-mermaid-render-status]';
   const chartSelector = mermaidSelector + ',[data-diagram-source],[data-type="diagram"]';
@@ -424,7 +424,7 @@
     await Promise.all([next(), next(), next()]);
   }
 
-  async function convert(reply, {range = null, mode = 'visual', raster = globalThis.FeishuRaster, readSource} = {}) {
+  async function convert(reply, {range = null, mode = 'visual', raster = globalThis.RefinedChatGPTRaster, readSource} = {}) {
     if (range && (range.collapsed || !reply.contains(range.commonAncestorContainer))) {
       throw new CopyError(t('select'));
     }
@@ -510,5 +510,5 @@
     }
   }
 
-  globalThis.FeishuCopy = Object.freeze({scope, formulaAt, convert, write, CopyError});
+  globalThis.RefinedChatGPTCopy = Object.freeze({scope, formulaAt, convert, write, CopyError});
 })();

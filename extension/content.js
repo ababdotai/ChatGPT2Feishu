@@ -1,7 +1,7 @@
 (() => {
   'use strict';
-  const {scope, formulaAt, convert, write, CopyError} = globalThis.FeishuCopy;
-  const i18n = globalThis.FeishuI18n;
+  const {scope, formulaAt, convert, write, CopyError} = globalThis.RefinedChatGPTCopy;
+  const i18n = globalThis.RefinedChatGPTI18n;
   const {t} = i18n;
   const legacy = '[data-message-author-role="assistant"]';
   const response = '[data-chatgpt-assistant-response]';
@@ -123,7 +123,7 @@
     const host = document.createElement('span');
     host.lang = i18n.locale;
     host.dir = 'ltr';
-    host.setAttribute('data-feishu-copy', '');
+    host.setAttribute('data-refined-chatgpt-copy', '');
     host.setAttribute('contenteditable', 'false');
     const root = host.attachShadow({mode: 'closed'});
     const sheet = document.createElement('style');
@@ -198,7 +198,7 @@
         }
         const range = mode === 'tex' ? null : scope(reply);
         if (menu.matches(':popover-open')) menu.hidePopover();
-        output = await convert(target, {mode, range, readSource: globalThis.FeishuMermaid?.read});
+        output = await convert(target, {mode, range, readSource: globalThis.RefinedChatGPTMermaid?.read});
         if (!reply.isConnected || !isAnswer(reply)) throw new CopyError(t('replyChanged'));
         const kind = await write(output);
         notify(report(output, kind));
@@ -378,11 +378,11 @@
     if (record.type === 'attributes') return true;
     for (const node of [...record.addedNodes, ...record.removedNodes]) {
       if (node.nodeType !== Node.ELEMENT_NODE) continue;
-      if (node.matches('[data-feishu-copy]')) {
+      if (node.matches('[data-refined-chatgpt-copy]')) {
         if (!node.isConnected) return true;
         continue;
       }
-      if (node.matches(marker) || node.querySelector(marker + ',[data-feishu-copy]')) return true;
+      if (node.matches(marker) || node.querySelector(marker + ',[data-refined-chatgpt-copy]')) return true;
       if ((node.matches('button') || node.querySelector('button')) && containerOf(record.target)) return true;
     }
     return false;

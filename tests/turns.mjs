@@ -51,11 +51,11 @@ export async function checkTurns(send, manifest) {
   for (const file of manifest.content_scripts[0].js) {
     await isolated(readFileSync(new URL('../extension/' + file, import.meta.url), 'utf8'));
   }
-  assert.equal(await evalJS('typeof window.FeishuCopy'), 'undefined');
+  assert.equal(await evalJS('typeof window.RefinedChatGPTCopy'), 'undefined');
   const settle = () => evalJS('new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))');
   async function checkRows(ids) {
     await settle();
-    const actual = await evalJS(`Array.from(document.querySelectorAll('[data-feishu-copy]'), host => {
+    const actual = await evalJS(`Array.from(document.querySelectorAll('[data-refined-chatgpt-copy]'), host => {
       if (!host.checkVisibility({opacityProperty:true,visibilityProperty:true}) ||
           !host.offsetWidth || !host.offsetHeight) return 'hidden';
       return host.nextElementSibling ? 'not-last' : host.parentElement.id;
@@ -88,7 +88,7 @@ export async function checkTurns(send, manifest) {
   }
 
   await checkRows(['rowA','rowB']);
-  assert.equal(await evalJS('document.querySelectorAll("[data-feishu-outline]").length'), 1);
+  assert.equal(await evalJS('document.querySelectorAll("[data-refined-chatgpt-outline]").length'), 1);
   console.log('PASS 新版结构冷启动，两个回复各一组，未误挂用户、代码或图表按钮');
   async function expectMode(name) {
     const {root} = await send('DOM.getDocument',{depth:-1,pierce:true});
@@ -124,7 +124,7 @@ export async function checkTurns(send, manifest) {
   await evalJS(`document.querySelector('#rowA').replaceWith(document.querySelector('#rowA').cloneNode(false));
     document.querySelector('#rowA').append(document.createElement('button'),document.createElement('button')); void 0`);
   await checkRows(['rowA','rowB']);
-  await evalJS(`document.querySelector('#rowB [data-feishu-copy]').remove()`);
+  await evalJS(`document.querySelector('#rowB [data-refined-chatgpt-copy]').remove()`);
   await checkRows(['rowA','rowB']);
   await evalJS(`document.querySelector('#rowB').append(document.createElement('button'))`);
   await checkRows(['rowA','rowB']);
@@ -146,13 +146,13 @@ export async function checkTurns(send, manifest) {
     const pending = document.querySelector('[data-virtualized-turn]').cloneNode(true);
     const actions = pending.querySelector('#rowB').parentElement;
     actions.remove();
-    actions.querySelector('[data-feishu-copy]').remove();
+    actions.querySelector('[data-refined-chatgpt-copy]').remove();
     actions.firstElementChild.id = 'rowC';
     pending.querySelector('[data-response-body] p').textContent = 'Stream';
     document.querySelector('main').append(pending);
   `);
   await settle();
-  assert.ok(await evalJS(`!!pending.querySelector('[data-response-body] + [data-feishu-copy]')`));
+  assert.ok(await evalJS(`!!pending.querySelector('[data-response-body] + [data-refined-chatgpt-copy]')`));
   await evalJS(`
     pending.querySelector('[data-response-body] p').append(' finished');
     pending.querySelector('[data-talvt-turn-state]').append(actions);
@@ -296,7 +296,7 @@ export async function checkTurns(send, manifest) {
   await isolated(`uiLanguage='en-GB'; window.dispatchEvent(new Event('languagechange'))`);
   await checkRows(['rowB','rowC']);
   assert.equal((await click('rowC','Copy as Markdown',14)).text,recovered.text);
-  assert.equal(await isolated('FeishuI18n.locale'),'en');
+  assert.equal(await isolated('RefinedChatGPTI18n.locale'),'en');
   assert.deepEqual(await isolated('preferences.saved'),[{feishuMode:'editable'}]);
   console.log('PASS 隔离环境优先使用 Chrome 界面语言，热切换后复制内容不变，不保存语言设置');
 }

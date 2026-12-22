@@ -3,14 +3,14 @@ const calls = [];
 const roots = new WeakMap();
 function updateFormats(aside) {
   const {kind,types} = aside.dataset;
-  const label = kind === 'feishu' ? FeishuI18n.t('feishu') :
-    kind === 'markdown' ? 'Markdown' : FeishuI18n.locale === 'en' ? 'Plain text' : '纯文本';
+  const label = kind === 'feishu' ? RefinedChatGPTI18n.t('feishu') :
+    kind === 'markdown' ? 'Markdown' : RefinedChatGPTI18n.locale === 'en' ? 'Plain text' : '纯文本';
   aside.querySelector('.formats').textContent = label + '  ·  ' + types;
 }
 function demoLanguage() {
-  const en = FeishuI18n.locale === 'en';
-  document.documentElement.lang = FeishuI18n.locale;
-  document.title = 'ChatGPT2Feishu · ' + (en ? 'Offline demo' : '离线演示');
+  const en = RefinedChatGPTI18n.locale === 'en';
+  document.documentElement.lang = RefinedChatGPTI18n.locale;
+  document.title = 'Refined ChatGPT · ' + (en ? 'Offline demo' : '离线演示');
   document.querySelector('header span').textContent = en
     ? 'Offline demo · Click a button to preview the result without changing your clipboard.'
     : '离线演示 · 点击回复下方的按钮预览结果，不写入系统剪贴板。';

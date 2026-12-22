@@ -126,5 +126,5 @@
     return Object.assign(state, {update, flush, configure, close, load});
   }
 
-  globalThis.FeishuOutlineCache = Object.freeze({keyFor, open});
+  globalThis.RefinedChatGPTOutlineCache = Object.freeze({keyFor, open});
 })();

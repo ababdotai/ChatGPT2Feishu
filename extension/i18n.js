@@ -131,5 +131,5 @@
     if (typeof message === 'function') return message(value);
     return value === undefined ? message : message.replace('{}', () => value);
   }
-  globalThis.FeishuI18n = Object.freeze({get locale() { return locale; }, t});
+  globalThis.RefinedChatGPTI18n = Object.freeze({get locale() { return locale; }, t});
 })();

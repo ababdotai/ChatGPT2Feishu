@@ -28,6 +28,7 @@ for (const locale of ['en','zh_CN','zh_TW']) {
     const key = manifest[field].match(/^__MSG_(\w+)__$/)?.[1];
     const value = messages[key]?.message;
     assert.ok(value?.includes('ChatGPT') && value.length <= limit, locale + ' ' + field);
+    if (field === 'name') assert.equal(value, 'Refined ChatGPT');
   }
 }
 for (const size of [16,32,48,128]) {
@@ -36,7 +37,7 @@ for (const size of [16,32,48,128]) {
   assert.equal(png.readUInt32BE(16),size);
   assert.equal(png.readUInt32BE(20),size);
 }
-const dir = mkdtempSync(join(tmpdir(), 'copy-prototype-'));
+const dir = mkdtempSync(join(tmpdir(), 'refined-chatgpt-'));
 const browser = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   ['--headless=new', '--remote-debugging-pipe', '--user-data-dir=' + dir,
     '--disable-extensions', '--disable-background-networking', '--disable-component-update',
@@ -116,7 +117,7 @@ async function captureDemo(filenameBase) {
   await send('Emulation.setEmulatedMedia',{features:[]});
 }
 const sourceButton = '[aria-label="复制公式源码"]';
-const sourceOpen = () => evaluate('!!roots.get(document.querySelector("#thread [data-feishu-copy]")).querySelector(".source:popover-open")');
+const sourceOpen = () => evaluate('!!roots.get(document.querySelector("#thread [data-refined-chatgpt-copy]")).querySelector(".source:popover-open")');
 try {
   await once(browser, 'spawn');
   console.log((await send('Browser.getVersion')).product);
@@ -135,7 +136,7 @@ try {
   const results = await evaluate('runChecks()');
   for (const row of results) console.log(row);
   assert.equal(results.filter(s => s.startsWith('FAIL')).length, 0);
-  assert.ok(await evaluate(`[...document.querySelectorAll('#thread [data-feishu-copy]')].every(host=>{
+  assert.ok(await evaluate(`[...document.querySelectorAll('#thread [data-refined-chatgpt-copy]')].every(host=>{
     const icons=roots.get(host).querySelectorAll('.main > img:first-child');
     return icons.length === 2 && [...icons].every(img=>img.naturalWidth===48 && img.alt==='');
   })`));
@@ -168,11 +169,11 @@ try {
   await evaluate('waitForCall(4)');
   assert.ok(await evaluate('calls[3].html.includes("language-mermaid") && !calls[3].html.includes("<img")'));
   await click('.options');
-  const defaults = () => evaluate(`[...document.querySelectorAll('#thread [data-feishu-copy]')].map(host=>
+  const defaults = () => evaluate(`[...document.querySelectorAll('#thread [data-refined-chatgpt-copy]')].map(host=>
     [...roots.get(host).querySelectorAll('.menu input:checked')].map(input=>input.value))`);
   assert.deepEqual(await defaults(),[['editable'],['editable']]);
   assert.ok(await evaluate(`(() => {
-    const root = roots.get(document.querySelector('#thread [data-feishu-copy]'));
+    const root = roots.get(document.querySelector('#thread [data-refined-chatgpt-copy]'));
     const menu = root.querySelector('.menu');
     const arrow = root.querySelector('.options');
     return [...menu.querySelectorAll('button')].map(b=>b.getAttribute('aria-label')).join('/')==='保留图片复制/可编辑图表复制'
@@ -185,7 +186,7 @@ try {
     await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-color-scheme',value:'dark'}]});
     await evaluate('frames()');
     const clip = await evaluate(`(() => {
-      const host = document.querySelector('#thread [data-feishu-copy]');
+      const host = document.querySelector('#thread [data-refined-chatgpt-copy]');
       const top = roots.get(host).querySelector('.menu').getBoundingClientRect().top;
       return {x:32, y:top-16, width:568, height:host.getBoundingClientRect().bottom-top+34, scale:2};
     })()`);
@@ -208,7 +209,7 @@ try {
   await hover('#first .katex-display math');
   assert.equal(await sourceOpen(),true);
   assert.ok(await evaluate(`(() => {
-    const popup = roots.get(document.querySelector('#thread [data-feishu-copy]')).querySelector('.source').getBoundingClientRect();
+    const popup = roots.get(document.querySelector('#thread [data-refined-chatgpt-copy]')).querySelector('.source').getBoundingClientRect();
     const row = first.querySelector('.katex-display mrow').getBoundingClientRect();
     return popup.left >= row.right && popup.top > first.querySelector('p').getBoundingClientRect().bottom;
   })()`), '独行公式有足够空间时，浮钮应在右侧且不遮挡前段');
@@ -257,7 +258,7 @@ try {
   assert.ok(await evaluate('sameSelection()'));
   assert.deepEqual(await defaults(),[['visual'],['visual']]);
   assert.equal(await evaluate('calls.length'),9);
-  assert.ok(await evaluate(`[...document.querySelectorAll('#thread [data-feishu-copy]')].every(host => {
+  assert.ok(await evaluate(`[...document.querySelectorAll('#thread [data-refined-chatgpt-copy]')].every(host => {
     const root = roots.get(host);
     return host.lang === 'en' && !!root.querySelector('[aria-label="Copy as Markdown"]') &&
       root.querySelector('.feishu').title.includes('Copy with images') &&
@@ -273,7 +274,7 @@ try {
   await click('[aria-label="Copy as Markdown"]',1);
   await evaluate('waitForCall(11)');
   assert.equal(await evaluate('calls[10].text'),await evaluate('calls[1].text'));
-  assert.equal(await evaluate('roots.get(document.querySelectorAll("#thread [data-feishu-copy]")[1]).querySelector(".status").textContent'),'Markdown copied');
+  assert.equal(await evaluate('roots.get(document.querySelectorAll("#thread [data-refined-chatgpt-copy]")[1]).querySelector(".status").textContent'),'Markdown copied');
   await captureDemo(process.env.PREVIEW_EN);
   await hover('#first .katex-display math');
   await click('[aria-label="Copy formula source"]');
@@ -286,9 +287,9 @@ try {
     return false;
   })()`));
   await simulateLanguage('fr-FR');
-  assert.equal(await evaluate('FeishuI18n.locale'),'en');
+  assert.equal(await evaluate('RefinedChatGPTI18n.locale'),'en');
   await simulateLanguage('zh-Hant-TW');
-  assert.equal(await evaluate('FeishuI18n.locale'),'zh-CN');
+  assert.equal(await evaluate('RefinedChatGPTI18n.locale'),'zh-CN');
   assert.equal(await evaluate('first.innerHTML'),before);
   assert.deepEqual(await defaults(),[['editable'],['editable']]);
   console.log('PASS 中英文双向切换、其他语言回退、无重复按钮，保留默认模式、选区、原文、代码、TeX 和 Mermaid');

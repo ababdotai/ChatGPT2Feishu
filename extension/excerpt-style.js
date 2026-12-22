@@ -1,7 +1,7 @@
 // 选区工具条和目录中的样式编辑器共用同一组笔型和颜色。
 (() => {
   'use strict';
-  const {t} = globalThis.FeishuI18n;
+  const {t} = globalThis.RefinedChatGPTI18n;
   const lines = ['highlight','underline','wavy','strike'];
   const colors = {pink:'#ff9ba9',purple:'#b6a1ff',blue:'#87baff',green:'#8bd89d',yellow:'#ffd383'};
   function styleOf(row) {
@@ -39,11 +39,11 @@
     const label = [t('excerptStyle'),t(line),t(color)].join(' · ');
     edit.title = label;
     edit.setAttribute('aria-label',label);
-    edit.style.setProperty('--accent',line === 'highlight' ? colors[color] : 'var(--feishu-ink-'+color+')');
+    edit.style.setProperty('--accent',line === 'highlight' ? colors[color] : 'var(--refined-chatgpt-ink-'+color+')');
     sample(edit,line);
-    if (line === 'highlight') text.style.backgroundColor = 'var(--feishu-fill-'+color+')';
+    if (line === 'highlight') text.style.backgroundColor = 'var(--refined-chatgpt-fill-'+color+')';
     else text.style.textDecoration = (line === 'strike' ? 'line-through' : line === 'wavy' ? 'underline wavy' : 'underline') +
-      ' var(--feishu-ink-'+color+') 1.5px';
+      ' var(--refined-chatgpt-ink-'+color+') 1.5px';
   }
 
   const css = `
@@ -112,5 +112,5 @@
     });
     return bar;
   }
-  globalThis.FeishuExcerptStyle = Object.freeze({styleOf,decorate,picker,css});
+  globalThis.RefinedChatGPTExcerptStyle = Object.freeze({styleOf,decorate,picker,css});
 })();

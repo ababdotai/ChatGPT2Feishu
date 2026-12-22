@@ -1,8 +1,8 @@
 {
   "extensionName": {
-    "message": "ChatGPT2Feishu · Copy to Feishu or Markdown"
+    "message": "Refined ChatGPT"
   },
   "extensionDescription": {
-    "message": "Save excerpts and jump to prompts in ChatGPT. Copy replies to Feishu or Markdown with tables, code, TeX and Mermaid. Works locally."
+    "message": "Search long ChatGPT chats, highlight passages, and copy replies to Markdown or Feishu with code, TeX and Mermaid. Works locally."
   }
 }

@@ -1,98 +1,80 @@
 <p align="center">
-  <img src="docs/brand/logo.svg" width="112" height="112" alt="ChatGPT2Feishu">
+  <img src="docs/brand/logo.svg" width="88" height="88" alt="">
 </p>
-
-<h1 align="center">ChatGPT2Feishu</h1>
-
-<p align="center"><strong>把 ChatGPT 的回答复制到飞书文档，或带走一份可编辑的 Markdown。</strong></p>
-
+<h1 align="center">Refined ChatGPT</h1>
+<p align="center"><strong>在长对话里找到那次提问，划下关键句，把回答带到飞书或 Markdown。</strong></p>
 <p align="center">
-  <a href="README.md">English</a> · <strong>简体中文</strong> ·
-  <a href="https://github.com/ababdotai/ChatGPT2Feishu/releases/download/v0.4.1/ChatGPT2Feishu-v0.4.1.zip">下载 v0.4.1</a> ·
-  <a href="https://github.com/ababdotai/ChatGPT2Feishu/releases/latest">更新说明</a> ·
-  <a href="#安装">安装指南</a>
+  <a href="README.md">English</a> · <strong>简体中文</strong>　
+  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.4.2/Refined-ChatGPT-v0.4.2.zip">下载 Chrome 扩展 v0.4.2</a> ·
+  <a href="#安装">安装</a> ·
+  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/latest">更新说明</a>
 </p>
-
-把一份带表格、Python 代码和公式的回答整理成团队文档时，最费时间的往往是重新排版。这个 Chrome 扩展在每条回答下方加了两个按钮。点一下复制整条，也可以先选中其中几段。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.png">
-  <img src="docs/preview.png" width="100%" alt="离线演示。左侧是公式、Python 和流程图，右侧是飞书富文本与 Markdown 源码预览。">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/outline-zh-dark.png">
+  <img src="docs/screenshots/outline-zh.png" width="100%" alt="在八轮对话中定位到第三次提问。左侧回答保留表格和彩色划线，下方是 Markdown 和飞书复制按钮。">
 </picture>
 
-*离线演示使用合成回答。右侧展示扩展写入剪贴板的内容，飞书实际粘贴效果可能不同。*
+*截图使用本地示例对话，目录、划线和复制控件均由 Chrome 中的扩展实际渲染。*
 
-**界面语言**自动跟随 Chrome。Chrome 跟随系统时，扩展也随系统切换。中文环境使用简体中文，其他语言环境使用英文。原文不会被翻译。若 Chrome 单独设置了语言，以 Chrome 为准。切换后若页面未及时更新，刷新标签页即可。
+## 回到那次提问
 
-## 在长对话里找到之前的提问
+聊到第八轮，想再看第三轮里为什么选中位数？把鼠标移到右侧的目录图标或轮次数字上，搜「中位数」，点提问就能回到当时的回答。目录顶部显示当前话题名，上下箭头可以逐轮翻阅。
 
-将鼠标移到页面右侧的列表图标或轮次数字上即可展开目录，顶部显示 ChatGPT 的当前话题标题。悬停在长标题上可查看全文。移出后自动收起，需要来回对照时可点图钉固定。
+- **边读边对照**　点图钉固定目录，拖动左边缘调宽，双击恢复默认。宽度会在各个话题间共用。
+- **接着上次读**　滚动时，目录会累积已经加载过的提问。刷新或切回话题时，先显示本机缓存，再合并新内容。
+- **补齐较早的提问**　点「补全目录」，扩展会从底部逐屏往上收集提问，结束后尝试回到原位。手动滚动即可打断。页面没有加载出来的内容仍可能遗漏。
 
-**[调整目录宽度](docs/outline-resize.png)**　鼠标移到目录左边缘，向右拖动收窄，向左拖动加宽。松手后自动记住宽度，当前浏览器配置中的所有话题和标签页共用。双击左边缘可恢复默认宽度。
+在[目录设置](docs/screenshots/settings-zh.png)里，可以切换「快速」或「平滑」跳转，也可以暂停或清除当前话题的缓存。
 
-点击列表图标或搜索框，输入关键词查找自己的提问，点结果就能回到原处。点搜索框内的 × 清空关键词后可以继续输入。上下箭头可逐条跳转。窄屏下轻点列表或书签图标即可展开。
+## 在原文划线，按提问回看
 
-点击目录顶部、图钉左侧的**设置**按钮，在「跳转动画」中选择「快速」或「平滑」。默认「快速」会直接定位。「平滑」会自然加速、减速，距离越远，用时越长。手动滚动随时可以打断。设置适用于所有话题的目录和摘记。系统开启「减少动态效果」时会直接定位。
+在一条提问或回答里选中文字，点「询问 ChatGPT」左侧的 **摘记**，原文就会保留浅绿色高亮。悬停在「摘记」上，可以选择高亮、下划线、波浪线或删除线，搭配五种颜色。点选即保存。
 
-**长对话会边滚动边累计。** 页面移除屏幕外的提问后，目录仍保留已经见过的内容。点这些提问时，扩展会先回到上次的位置，等页面加载后再定位。目录数字表示当前已收集的轮次。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/excerpts-zh-dark.png">
+  <img src="docs/screenshots/excerpts-zh.png" width="100%" alt="选中文字后展开四种笔型和五种颜色，右侧将五条摘记按所属提问分组，并保留原文样式。">
+</picture>
 
-**每个话题单独缓存在本机。** 刷新、切回话题或重启浏览器后，目录会自动恢复，再合并新加载的提问。恢复时不会自动滚动。在同一设置菜单的「本地缓存」中，可查看当前话题已缓存的提问数。关闭「本地缓存」会暂停读写，保留已有记录。重新开启后，目录会合并这些记录。
+悬停在右侧的**书签**上，可以搜提问，也可以直接搜划过的句子。点组标题回到那一轮，点摘记跳到原文，目标片段会短暂亮起。
 
-旧话题的提问还没收齐时，点 **补全目录**。扩展会记住阅读位置，从底部逐屏向上滚动，收集 ChatGPT 加载出来的提问。结束或点 **停止** 后尝试回到原处。自己滚动可随时接管。页面没有加载出来的提问仍可能遗漏。
+点摘记左侧的 **A** 可以换色或改笔型。[再次完整选中同一处原文](docs/screenshots/remove-zh.png)，菜单就会显示「删除摘记」。只选其中几个字，或在另一处选到相同文字，仍可单独保存。
 
-[查看效果](docs/outline.png) · [离线试用](tests/outline.html)（用 Chrome 打开本地文件）
+## 只取一个公式，或带走整条回答
 
-## 用不同颜色划线，按提问回看摘记
+**只要公式**，把鼠标移到它上面，点「复制公式源码」。拿到的是不带分隔符的 TeX，可以直接粘到飞书的 `/eq` 公式框里。只有能读到源码的公式才会显示按钮。
 
-在一条提问或回答中双击选词，或拖选一段文字，点「询问 ChatGPT」左边带扩展 Logo 的 **摘记**，就能用浅绿底纹标出原文。没有选区菜单时，摘记按钮会单独出现在选中文字旁。
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/formula-zh-dark.png">
+    <img src="docs/screenshots/formula-zh.png" width="615" alt="均值公式旁显示复制公式源码，下面保留 Python 代码和两个整条复制按钮。">
+  </picture>
+</p>
 
-**v0.4.1** 支持四种笔型和五种颜色。悬停在「摘记」上，向上箭头旁会展开跟随浏览器明暗主题的工具条。可选高亮、下划线、波浪线或删除线。点笔型或颜色就会保存，可以接着改另一项。
+**要整理成文档**，等回答生成完，点下方的复制按钮。先在同一条回答里选中一段，就只复制那一段。
 
-**再次完整选中同一处原文**，菜单会显示「删除摘记」。点一下就会移除这条摘记和对应的划线。想换个颜色或笔型，悬停后直接从工具条选择即可。只选中其中一部分或另一处相同文字，仍可新建摘记。
+| 要用在哪里 | 点击 | 会得到什么 |
+| --- | --- | --- |
+| 笔记、代码仓库 | **复制为 Markdown** | 标题、列表、表格、代码块，以及可取得的 TeX 和 Mermaid 源码 |
+| 飞书文档，后续还要改 | **复制到飞书** | 保留格式和代码缩进，默认优先带上公式和图表源码 |
+| 飞书文档，优先保留外观 | **上箭头 → 保留图片复制** | 尽量将独立公式和图表转为图片，图片中的内容无法直接编辑 |
 
-悬停在右侧书签上，按每轮提问分组查看摘记。搜索提问可找出这一轮的所有摘记，也可以直接搜摘记原文。点章节标题回到提问，点摘记回到具体位置，目标片段会短暂亮起。点每条左侧的 **A** 调整样式，点垃圾桶并再次确认即可删除。
-
-刷新或滚回较早的消息时，标记会随原文恢复。原文已改动或未能加载时，摘记仍然保留。如果章节标题还未加载，可以回到提问目录点击「补全目录」。
-
-[浅色工具条](docs/excerpt-menu.png) · [深色工具条](docs/excerpt-menu-dark.png) · [重选删除](docs/excerpt-remove.png) · [章节分组](docs/excerpt-list.png) · [样式编辑](docs/excerpt-edit.png) · [原文划线](docs/excerpt-persistent.png) · [深色模式](docs/excerpt-dark.png) · [跳转提示](docs/excerpt-return.png)
-
-## 两个按钮，按去向选
-
-| 入口 | 复制结果 |
-| --- | --- |
-| **复制到飞书** | 标题、嵌套列表、链接、表格和带缩进的代码以富文本复制。xᵢ 这样的小符号留在原句，剪贴板同时保留纯文本。 |
-| **复制为 Markdown** | 适合存进笔记或继续编辑。保留代码围栏和 TeX，能取得 Mermaid 源码时就放在原图位置，文末不会附加长串 Base64 图片数据。 |
-
-点 **复制到飞书** 旁的上箭头。点菜单左侧文字只复制一次，勾选右侧方框可切换主按钮的默认方式。切换默认不会改动剪贴板。
-
-- **保留图片复制**　把展示公式和图表尽量转成图片。适合保留外观，图片不可编辑。
-- **可编辑图表复制**（初始默认）　尽量保留 TeX 和 Mermaid 源码供编辑。缺少图表源码时尝试保留图片。飞书是否会生成原生可编辑图表仍待验证。
+在[飞书复制菜单](docs/screenshots/formats-zh.png)里，点选项文字只用一次，勾选右侧复选框可设为默认。复制整条回答时，扩展可能短暂切到 Mermaid 源码视图，再恢复预览。飞书最终如何识别源码取决于粘贴环境，原生公式和图表的可编辑性尚未验证。[查看离线复制结果](docs/preview.png)
 
 ## 安装
 
-1. 下载 [ChatGPT2Feishu-v0.4.1.zip](https://github.com/ababdotai/ChatGPT2Feishu/releases/download/v0.4.1/ChatGPT2Feishu-v0.4.1.zip) 并解压。
-2. 在 Chrome 打开 `chrome://extensions`，启用「开发者模式」，点「加载已解压的扩展程序」，选择解压后直接包含 `manifest.json` 的文件夹。
-3. 刷新 ChatGPT，等回答生成完，点回答下方的按钮，再粘贴到飞书空白测试文档或文本编辑器。
+1. 下载 [Refined-ChatGPT-v0.4.2.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.4.2/Refined-ChatGPT-v0.4.2.zip) 并解压。
+2. 在 Chrome 打开 `chrome://extensions`，开启「开发者模式」，点「加载已解压的扩展程序」，选择含有 `manifest.json` 的文件夹。
+3. 刷新 ChatGPT，打开一段对话。控件根据 Chrome 界面语言自动显示简体中文或英文，支持浅色和深色主题。
 
-**更新已有扩展**　将新版本解压到原来加载的文件夹，在 `chrome://extensions` 点该扩展的重新加载按钮，再刷新 ChatGPT。保留原目录和原扩展，已有本地摘记就能继续使用。
+想先试试？下载并解压[源码包](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.4.2.zip)，用 Chrome 打开 [tests/outline.html](tests/outline.html) 体验目录和划线，或打开 [tests/index.html](tests/index.html) 对照复制结果。离线演示不会改动系统剪贴板。
 
-**也可以先试用。** [下载源码 ZIP](https://github.com/ababdotai/ChatGPT2Feishu/archive/refs/tags/v0.4.1.zip) 并解压，用 Chrome 打开 [`tests/index.html`](tests/index.html)。结果只显示在本地页面里，不改动系统剪贴板。从源码安装时，请选择 [`extension/`](extension/) 子目录。
+## 隐私与本地数据
 
-## 公式和图表怎么继续编辑
+扩展仅在 `chatgpt.com` 和 `chat.openai.com` 运行，无需 API 密钥。它在本地处理内容，不上传对话，不读取剪贴板，也不接管普通复制快捷键。
 
-- **公式**　把鼠标停在提供 TeX 的公式上，点击 **复制公式源码**，即可得到不带分隔符的 TeX。无需选中文字。在飞书用 `/eq` 打开公式框后粘贴，退出再打开确认能否修改。整条复制时的 `$$…$$` 可能仍是文字。
-- **图表**　复制整条回答时，扩展可能短暂打开 Mermaid 的源码视图再恢复预览。拿不到源码会明确提示，飞书模式还会尝试保留图片。可在 ChatGPT 点「图表选项 → 显示源代码」，保持代码可见，再复制一次。扩展不会从图片猜测连线。
+普通话题默认在当前浏览器配置中缓存提问预览和定位信息。只有你主动摘记的文字才会作为摘记保存。临时聊天、无痕窗口和没有话题 ID 的页面只在当前页保留目录和摘记。
 
-**兼容性**　0.1.2 在 macOS 飞书实测保留了标题、嵌套列表、表格、Python 代码块、简单行内符号和图片。0.4.1 的真实网页交互、自动取源码和飞书粘贴效果仍待验证。
+**删除线上对话后，本机记录仍会保留。** 如需一并清理，请先删除摘记，再到目录设置中选择「清除并停用此话题缓存」。清除目录不会删除摘记。
 
-## 隐私
-
-扩展仅在 `chatgpt.com` 和 `chat.openai.com` 运行。悬停时在本地检查公式是否有源码，点击复制才写入剪贴板。扩展不读取剪贴板，不上传对话，不自动保存 AI 回复，不记录搜索词，不接管普通复制。无需飞书权限或 API 密钥。
-
-`storage` 权限用于在当前浏览器配置中保存默认复制方式、目录宽度、跳转动画偏好、各话题的目录和你主动保存的摘记。目录默认开启本机缓存，按话题 ID 保存每条提问开头最多 160 个字符和定位信息，不跨设备同步。长提问重新加载后才可搜索全文。无痕窗口、临时聊天和没有话题 ID 的页面不缓存。
-
-摘记保存选中文字、笔型、颜色及定位原文与所属提问所需的位置和标识。章节标题取自目录。关闭目录缓存仍可使用摘记。临时聊天、无痕窗口及没有话题 ID 的页面仅在当前页面保留摘记。删除 ChatGPT 里的聊天不会自动清除本机记录。需要清除时，请先删除摘记，再打开目录设置，选择「清除并停用此话题缓存」并确认。
-
-[权限清单](extension/manifest.json) · [实现与手动验收](docs/development.md) · [测试结果](docs/test-results.txt)
-
-独立开发，与 OpenAI、飞书均无隶属关系。
+[权限清单](extension/manifest.json) · [开发与验证](docs/development.md) · [离线测试结果](docs/test-results.txt)

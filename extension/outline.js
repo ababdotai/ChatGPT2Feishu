@@ -1,10 +1,10 @@
 // 目录在当前话题内累计已见提问。页面卸载轮次时只保留文字、标识和滚动位置。
 (() => {
   'use strict';
-  const i18n = globalThis.FeishuI18n;
-  const cacheAPI = globalThis.FeishuOutlineCache;
+  const i18n = globalThis.RefinedChatGPTI18n;
+  const cacheAPI = globalThis.RefinedChatGPTOutlineCache;
   const {t} = i18n;
-  const ink = globalThis.FeishuExcerptStyle;
+  const ink = globalThis.RefinedChatGPTExcerptStyle;
   const prompt = '[data-message-author-role="user"],[data-turn="user"],[data-chatgpt-user-message],[class~="group/user-message"],.user-message-bubble-color';
   const virtual = '[data-virtualized-turn]';
   const marker = prompt + ',' + virtual;
@@ -122,7 +122,7 @@
   }
 
   const host = document.createElement('div');
-  host.setAttribute('data-feishu-outline', '');
+  host.setAttribute('data-refined-chatgpt-outline', '');
   host.dir = 'ltr';
   const root = host.attachShadow({mode:'closed'});
   function element(tag, parent, cls, text) {
@@ -998,7 +998,7 @@
     });
   }
 
-  const excerpts = globalThis.FeishuExcerpts?.({prompt,turnInfo,scrollParent,origin,chapterFor,changed:excerptsChanged});
+  const excerpts = globalThis.RefinedChatGPTExcerpts?.({prompt,turnInfo,scrollParent,origin,chapterFor,changed:excerptsChanged});
   async function jumpToExcerpt(entry) {
     stopScan(false);
     cancelJump();

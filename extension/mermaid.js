@@ -94,5 +94,5 @@
     return {source, restoreFailed};
   }
 
-  globalThis.FeishuMermaid = Object.freeze({read});
+  globalThis.RefinedChatGPTMermaid = Object.freeze({read});
 })();

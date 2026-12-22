@@ -220,5 +220,5 @@
     return png(ctx, Math.min(w, width), Math.min(h, height));
   }
 
-  globalThis.FeishuRaster = Object.freeze({formula, diagram});
+  globalThis.RefinedChatGPTRaster = Object.freeze({formula, diagram});
 })();

@@ -301,7 +301,7 @@ export async function checkOutline(send, evaluate, language) {
 
   await evaluate("thread.replaceChildren()");
   await settle();
-  assert.equal(await evaluate('document.querySelectorAll("[data-feishu-outline]").length'), 0);
+  assert.equal(await evaluate('document.querySelectorAll("[data-refined-chatgpt-outline]").length'), 0);
   await evaluate(`
     thread.style.cssText = 'height:auto;overflow:visible';
     thread.append(pending.cloneNode(true),pending.cloneNode(true),pending.cloneNode(true));
@@ -314,7 +314,7 @@ export async function checkOutline(send, evaluate, language) {
   await click('.item:nth-child(2)');
   assert.ok(await evaluate('window.scrollY > 200'));
   assert.equal(await progress(), '2/3');
-  assert.equal(await evaluate('document.querySelectorAll("[data-feishu-outline]").length'), 1);
+  assert.equal(await evaluate('document.querySelectorAll("[data-refined-chatgpt-outline]").length'), 1);
   await evaluate('getSelection().selectAllChildren(thread.firstChild.firstChild)');
   await click('.open');
   await click('.item:nth-child(1)');
@@ -524,7 +524,7 @@ export async function checkOutline(send, evaluate, language) {
   console.log('PASS 页面复用四个节点和四个固定槽位键时，16 条提问仍按顺序累计');
 }
 
-export async function outlineControls(send, settle, host = '[data-feishu-outline]') {
+export async function outlineControls(send, settle, host = '[data-refined-chatgpt-outline]') {
   // 通过 CDP 读取关闭的 Shadow DOM，所有操作用浏览器输入事件完成。
   const {root} = await send('DOM.getDocument');
   const {nodeId} = await send('DOM.querySelector', {nodeId:root.nodeId, selector:host});

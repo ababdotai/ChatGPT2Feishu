@@ -1,13 +1,13 @@
 // 只在用户点击「摘记」或选定样式时保存选区。正文定位使用消息标识、文字偏移和滚动位置。
 (() => {
   'use strict';
-  const {t} = globalThis.FeishuI18n;
-  const ink = globalThis.FeishuExcerptStyle;
+  const {t} = globalThis.RefinedChatGPTI18n;
+  const ink = globalThis.RefinedChatGPTExcerptStyle;
   const storage = globalThis.chrome?.storage;
   const logoURL = globalThis.chrome?.runtime?.getURL?.('icons/icon-48.png') ||
     (document.location.protocol === 'file:' ? '../extension/icons/icon-48.png' : '');
   const assistant = '[data-message-author-role="assistant"],[data-chatgpt-assistant-response],[data-turn-response],[data-turn="assistant"]';
-  const skip = 'input,textarea,[contenteditable="true"],[role="textbox"],button,[role="button"],nav,dialog,[hidden],[aria-hidden="true"],[data-feishu-copy]';
+  const skip = 'input,textarea,[contenteditable="true"],[role="textbox"],button,[role="button"],nav,dialog,[hidden],[aria-hidden="true"],[data-refined-chatgpt-copy]';
   const compact = text => text.replace(/\s/g,'');
   const element = node => node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
   const menuLabel = /^(?:(?:询问|問問|詢問|提问|ask)\s*chatgpt|在(?:侧边|側邊)聊天中提[问問]|ask in (?:a )?side chat)$/i;
@@ -61,7 +61,7 @@
   // 仅在有正文选区时寻找与选区相邻的浮动菜单，避免误改普通回答或侧栏的同名按钮。
   function nativeAction(rect) {
     for (const el of document.querySelectorAll(controls)) {
-      if (el.hasAttribute('data-feishu-excerpt')) continue;
+      if (el.hasAttribute('data-refined-chatgpt-excerpt')) continue;
       const labels = [el.getAttribute('aria-label'),el.title,el.textContent];
       if (!labels.some(label => label && menuLabel.test(label.trim()))) continue;
       const box = el.getBoundingClientRect();
@@ -81,7 +81,7 @@
     }
   }
 
-  globalThis.FeishuExcerpts = function({prompt,turnInfo,scrollParent,origin,chapterFor,changed}) {
+  globalThis.RefinedChatGPTExcerpts = function({prompt,turnInfo,scrollParent,origin,chapterFor,changed}) {
     let session, action, caption, menuUid, palette, paletteBar, timer, feedbackTimer, hideTimer, selecting = false;
     const observer = new MutationObserver(records => {
       if (action?.isConnected && !action.popover && action.nextElementSibling) return;
@@ -253,7 +253,7 @@
       const bar = paletteBar = ink.picker(saved,save);
       bar.classList.add('floating');
       palette = document.createElement('div');
-      palette.setAttribute('data-feishu-palette','');
+      palette.setAttribute('data-refined-chatgpt-palette','');
       palette.lang = action.lang;
       palette.popover = 'manual';
       palette.style.cssText = 'position:fixed;inset:auto;margin:0;padding:0;border:0;background:transparent;overflow:visible;width:max-content';
@@ -297,8 +297,8 @@
       const old = action;
       action = document.createElement('button');
       action.type = 'button';
-      action.setAttribute('data-feishu-excerpt','');
-      action.lang = globalThis.FeishuI18n.locale;
+      action.setAttribute('data-refined-chatgpt-excerpt','');
+      action.lang = globalThis.RefinedChatGPTI18n.locale;
       if (logoURL) {
         const logo = document.createElement('img');
         logo.alt = '';
@@ -466,7 +466,7 @@
         if (!match) continue;
         visible.set(row.uid,match);
         const {line,color} = ink.styleOf(row);
-        const name = 'feishu-excerpt-'+line+'-'+color;
+        const name = 'refined-chatgpt-excerpt-'+line+'-'+color;
         if (!marks.has(name)) marks.set(name,new Highlight());
         marks.get(name).add(match.range);
       }
@@ -497,7 +497,7 @@
     function markJump(range) {
       const mark = new Highlight(range);
       mark.priority = 1;
-      flashName = 'feishu-excerpt-jump-'+ink.styleOf(flashing).color;
+      flashName = 'refined-chatgpt-excerpt-jump-'+ink.styleOf(flashing).color;
       CSS.highlights.set(flashName,mark);
     }
     function flash(row,range) {

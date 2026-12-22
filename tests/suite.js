@@ -1,4 +1,4 @@
-const api = globalThis.FeishuCopy;
+const api = globalThis.RefinedChatGPTCopy;
 const fixture = document.querySelector('#fixture');
 const first = document.querySelector('#first');
 const second = document.querySelector('#second');
@@ -11,7 +11,7 @@ function frames(n = 2) {
   });
 }
 function buttonPosition(selector, index) {
-  const host = document.querySelectorAll('#thread [data-feishu-copy]')[index];
+  const host = document.querySelectorAll('#thread [data-refined-chatgpt-copy]')[index];
   const button = roots.get(host).querySelector(selector);
   const {left, top, width, height} = button.getBoundingClientRect();
   assert(width && height, 'button not visible: ' + selector);
@@ -22,7 +22,7 @@ async function waitForCall(n) {
   eq(calls.length,n);
 }
 function clearStatus() {
-  document.querySelectorAll('#thread [data-feishu-copy]').forEach(host => roots.get(host).querySelector('.status').hidePopover());
+  document.querySelectorAll('#thread [data-refined-chatgpt-copy]').forEach(host => roots.get(host).querySelector('.status').hidePopover());
   return frames();
 }
 let selectedText;
@@ -467,25 +467,25 @@ async function runChecks() {
   test('每条 AI 回复单独挂载，原生工具栏迟到或重建时迁移，用户消息不挂载', async () => {
     put('<article><div data-message-author-role="user">问</div></article><article><div data-message-author-role="assistant">答</div></article>');
     await frames();
-    eq(document.querySelectorAll('#thread .actions > [data-feishu-copy]:last-child').length,2);
-    eq(fixture.querySelectorAll('[data-feishu-copy]').length,1);
+    eq(document.querySelectorAll('#thread .actions > [data-refined-chatgpt-copy]:last-child').length,2);
+    eq(fixture.querySelectorAll('[data-refined-chatgpt-copy]').length,1);
     const a = fixture.lastChild;
     const row = document.createElement('div');
     row.innerHTML = '<span><button data-testid="copy-turn-action-button"></button></span><button></button>';
     a.append(row);
     await frames();
-    assert(row.lastChild.matches('[data-feishu-copy]'));
+    assert(row.lastChild.matches('[data-refined-chatgpt-copy]'));
     row.remove();
     await frames();
-    assert(a.lastChild.matches('[data-feishu-copy]'));
+    assert(a.lastChild.matches('[data-refined-chatgpt-copy]'));
     a.querySelector('[data-message-author-role]').remove();
     await frames();
-    eq(fixture.querySelectorAll('[data-feishu-copy]').length,0);
+    eq(fixture.querySelectorAll('[data-refined-chatgpt-copy]').length,0);
   });
   test('普通 copy 不被拦截，非用户点击不触发写入', async () => {
     const event = new ClipboardEvent('copy',{bubbles:true,cancelable:true});
     assert(first.dispatchEvent(event));
-    roots.get(document.querySelector('[data-feishu-copy]')).querySelector('.feishu').click();
+    roots.get(document.querySelector('[data-refined-chatgpt-copy]')).querySelector('.feishu').click();
     await frames();
     eq(calls.length,0);
   });
@@ -495,11 +495,11 @@ async function runChecks() {
     const prompt = fixture.querySelector('article > div');
     prompt.setAttribute('data-message-author-role','assistant');
     await frames();
-    eq(fixture.querySelectorAll('[data-message-author-role] + [data-feishu-copy]').length,2);
+    eq(fixture.querySelectorAll('[data-message-author-role] + [data-refined-chatgpt-copy]').length,2);
     prompt.setAttribute('data-message-author-role','user');
     await frames();
-    eq(fixture.querySelectorAll('[data-feishu-copy]').length,1);
-    eq(fixture.querySelectorAll('[role=toolbar] > [data-feishu-copy]').length,1);
+    eq(fixture.querySelectorAll('[data-refined-chatgpt-copy]').length,1);
+    eq(fixture.querySelectorAll('[role=toolbar] > [data-refined-chatgpt-copy]').length,1);
   });
   const results = [];
   await frames();
