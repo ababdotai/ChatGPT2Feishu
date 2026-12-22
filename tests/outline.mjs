@@ -30,9 +30,19 @@ export async function checkOutline(send, evaluate, language) {
   const panelHidden = () => read('$("nav").hidden');
   const footerFits = () => read(`[...this.querySelectorAll("footer button")].every(button => {
     const r = button.getBoundingClientRect(), footer = $("footer").getBoundingClientRect();
+    const svg = button.querySelector("svg");
     return r.left >= footer.left && r.right <= footer.right && button.scrollWidth <= button.clientWidth &&
-      r.top === $(".first").getBoundingClientRect().top;
+      r.top === $(".first").getBoundingClientRect().top && svg?.getBoundingClientRect().width > 0 &&
+      svg.querySelector("path")?.getTotalLength() > 0 && button.getAttribute("aria-label") === button.textContent &&
+      button.title.startsWith(button.textContent);
   })`);
+  async function checkFooter(showText) {
+    assert.ok(await footerFits(), '底部按钮应在同一行显示图标，且操作名完整');
+    assert.ok(await read(`[...this.querySelectorAll('footer button')].every(button=>{
+      const visible = button.querySelector('span').getBoundingClientRect().width > 0;
+      return visible === ${showText} && (visible || button.offsetWidth === button.offsetHeight);
+    })`), '三个按钮应同时显示完整标签或仅显示圆形图标');
+  }
   const preview = async name => {
     if (!process.env.OUTLINE_PREVIEW) return;
     await send('Input.dispatchMouseEvent', {type:'mouseMoved',x:80,y:100});
@@ -55,7 +65,7 @@ export async function checkOutline(send, evaluate, language) {
   assert.deepEqual(await position('.open'),anchor);
   assert.ok(await evaluate('document.activeElement === composer'));
   assert.equal(await read('$("strong").textContent'), '网页加载耗时分析');
-  assert.ok(await footerFits());
+  await checkFooter(true);
   assert.ok(await read(`[".prev",".next",".pin",".close"].every(selector=>{
     const el=$(selector);
     return el.offsetWidth === el.offsetHeight && parseFloat(getComputedStyle(el).borderRadius) >= el.offsetHeight/2;
@@ -95,6 +105,7 @@ export async function checkOutline(send, evaluate, language) {
   assert.ok(await read('$(".resize").getAttribute("aria-valuenow")==="182" && $(".pin").getAttribute("aria-pressed")==="true"'));
   await dragEdge(70);
   assert.equal(await panelWidth(),168);
+  await checkFooter(false);
   await dragEdge(-600);
   assert.equal(await panelWidth(),640);
   await resize(375,740);
@@ -229,10 +240,17 @@ export async function checkOutline(send, evaluate, language) {
   await language('en-GB');
   assert.ok(await read('$(".pin").title === "Unpin outline" && $("strong").textContent === "网页加载耗时分析"'));
   assert.equal(await read('rows[1].textContent'),'02如何记录一组可比较的加载时间？');
-  await dragEdge(64);
-  assert.ok(await footerFits());
-  assert.ok(await read('$(".first svg").getBoundingClientRect().width > 0 && $(".latest").title === "Jump to bottom"'));
+  await checkFooter(false);
+  assert.deepEqual(await read('[...this.querySelectorAll("footer button")].map(b => b.getAttribute("aria-label"))'),
+    ['First prompt','Scan chat','Jump to bottom']);
+  for (const width of [168,292,324,360,420,640]) {
+    await dragEdge(await panelWidth()-width);
+    assert.equal(await panelWidth(),width);
+    await checkFooter(width >= 360);
+  }
   await click('.resize',2);
+  await checkFooter(false);
+  console.log('PASS 中英文底栏在 168 至 640 像素下保留三个图标，空间不足时仅显示圆形图标，操作名及悬停提示完整');
   console.log('PASS 固定目录、首尾跳转、末屏多条提问、滚动同步、中英文切换时保留提问原文');
 
   await evaluate(`
@@ -462,9 +480,15 @@ export async function checkOutline(send, evaluate, language) {
   await settle();
   await click('.open');
   assert.equal((await titles()).length,4);
+  const scanIcon = () => read('$(".scan path").getAttribute("d")');
+  const idleIcon = await scanIcon();
   await click('.scan');
   assert.equal(await read('$(".scan").textContent'),'停止');
+  assert.notEqual(await scanIcon(),idleIcon);
+  assert.ok(await footerFits());
   await waitUntil(async () => await read('$(".scan").textContent') === '补全目录', '补全目录未结束');
+  assert.equal(await scanIcon(),idleIcon);
+  assert.ok(await footerFits());
   await settle();
   assert.equal(await evaluate('thread.scrollTop'),3610);
   assert.deepEqual(await titles(),await evaluate('prompts'));

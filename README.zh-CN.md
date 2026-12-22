@@ -2,18 +2,15 @@
   <img src="docs/brand/logo.svg" width="88" height="88" alt="">
 </p>
 <h1 align="center">Refined ChatGPT</h1>
-<p align="center"><strong>在长对话里找到那次提问，划下关键句，把回答带到飞书或 Markdown。</strong></p>
+<p align="center"><strong>别让好答案淹没在长对话里。</strong></p>
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>　
-  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.4.2/Refined-ChatGPT-v0.4.2.zip">下载 Chrome 扩展 v0.4.2</a> ·
+  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.4.3/Refined-ChatGPT-v0.4.3.zip">下载 Chrome 扩展 v0.4.3</a> ·
   <a href="#安装">安装</a> ·
   <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/latest">更新说明</a>
 </p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/outline-zh-dark.png">
-  <img src="docs/screenshots/outline-zh.png" width="100%" alt="在八轮对话中定位到第三次提问。左侧回答保留表格和彩色划线，下方是 Markdown 和飞书复制按钮。">
-</picture>
+<img src="docs/screenshots/outline-zh.png" width="100%" alt="在八轮对话中定位到第三次提问。左侧回答保留表格和彩色划线，下方是 Markdown 和飞书复制按钮。">
 
 *截图使用本地示例对话，目录、划线和复制控件均由 Chrome 中的扩展实际渲染。*
 
@@ -21,34 +18,35 @@
 
 聊到第八轮，想再看第三轮里为什么选中位数？把鼠标移到右侧的目录图标或轮次数字上，搜「中位数」，点提问就能回到当时的回答。目录顶部显示当前话题名，上下箭头可以逐轮翻阅。
 
-- **边读边对照**　点图钉固定目录，拖动左边缘调宽，双击恢复默认。宽度会在各个话题间共用。
+- **边读边对照**　点图钉固定目录，拖动左边缘调节宽度，双击恢复默认。空间不足时，底部只显示图标，悬停即可查看操作名称。
 - **接着上次读**　滚动时，目录会累积已经加载过的提问。刷新或切回话题时，先显示本机缓存，再合并新内容。
 - **补齐较早的提问**　点「补全目录」，扩展会从底部逐屏往上收集提问，结束后尝试回到原位。手动滚动即可打断。页面没有加载出来的内容仍可能遗漏。
 
-在[目录设置](docs/screenshots/settings-zh.png)里，可以切换「快速」或「平滑」跳转，也可以暂停或清除当前话题的缓存。
+在**目录设置**里，可以选择「快速」或「平滑」跳转。宽度和跳转方式对所有话题生效，缓存可按话题暂停或清除。
 
 ## 在原文划线，按提问回看
 
 在一条提问或回答里选中文字，点「询问 ChatGPT」左侧的 **摘记**，原文就会保留浅绿色高亮。悬停在「摘记」上，可以选择高亮、下划线、波浪线或删除线，搭配五种颜色。点选即保存。
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/excerpts-zh-dark.png">
-  <img src="docs/screenshots/excerpts-zh.png" width="100%" alt="选中文字后展开四种笔型和五种颜色，右侧将五条摘记按所属提问分组，并保留原文样式。">
-</picture>
+<img src="docs/screenshots/excerpts-zh.png" width="100%" alt="选中文字后展开四种笔型和五种颜色，右侧将五条摘记按所属提问分组，并保留原文样式。">
 
 悬停在右侧的**书签**上，可以搜提问，也可以直接搜划过的句子。点组标题回到那一轮，点摘记跳到原文，目标片段会短暂亮起。
 
 点摘记左侧的 **A** 可以换色或改笔型。[再次完整选中同一处原文](docs/screenshots/remove-zh.png)，菜单就会显示「删除摘记」。只选其中几个字，或在另一处选到相同文字，仍可单独保存。
+
+<p align="center">
+  <img src="docs/screenshots/search-zh.png" width="32%" alt="通过关键词搜索提问，定位原始轮次">
+  <img src="docs/screenshots/settings-zh.png" width="32%" alt="平滑跳转、本地缓存和单话题清理">
+  <img src="docs/screenshots/style-zh.png" width="32%" alt="在摘记列表中更换划线样式和颜色">
+</p>
 
 ## 只取一个公式，或带走整条回答
 
 **只要公式**，把鼠标移到它上面，点「复制公式源码」。拿到的是不带分隔符的 TeX，可以直接粘到飞书的 `/eq` 公式框里。只有能读到源码的公式才会显示按钮。
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/formula-zh-dark.png">
-    <img src="docs/screenshots/formula-zh.png" width="615" alt="均值公式旁显示复制公式源码，下面保留 Python 代码和两个整条复制按钮。">
-  </picture>
+  <img src="docs/screenshots/formula-zh.png" width="49%" alt="悬停在均值公式上，复制不带分隔符的 TeX">
+  <img src="docs/screenshots/formats-zh.png" width="49%" alt="在飞书复制菜单里选择保留图片或图表源码并设置默认值">
 </p>
 
 **要整理成文档**，等回答生成完，点下方的复制按钮。先在同一条回答里选中一段，就只复制那一段。
@@ -59,15 +57,24 @@
 | 飞书文档，后续还要改 | **复制到飞书** | 保留格式和代码缩进，默认优先带上公式和图表源码 |
 | 飞书文档，优先保留外观 | **上箭头 → 保留图片复制** | 尽量将独立公式和图表转为图片，图片中的内容无法直接编辑 |
 
-在[飞书复制菜单](docs/screenshots/formats-zh.png)里，点选项文字只用一次，勾选右侧复选框可设为默认。复制整条回答时，扩展可能短暂切到 Mermaid 源码视图，再恢复预览。飞书最终如何识别源码取决于粘贴环境，原生公式和图表的可编辑性尚未验证。[查看离线复制结果](docs/preview.png)
+在**飞书复制菜单**里，点选项文字只用一次，勾选右侧复选框可设为默认。复制整条回答时，扩展可能短暂切到 Mermaid 源码视图，再恢复预览。飞书最终如何识别源码取决于粘贴环境，原生公式和图表的可编辑性尚未验证。
+
+<details>
+<summary>查看复制结果 · 飞书富文本与 Mermaid 源码</summary>
+
+<img src="docs/preview.png" width="100%" alt="左侧为公式、代码和流程图，右侧为离线演示收到的富文本和 Markdown。">
+
+这是扩展生成的本地预览，实际粘贴效果取决于飞书。
+
+</details>
 
 ## 安装
 
-1. 下载 [Refined-ChatGPT-v0.4.2.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.4.2/Refined-ChatGPT-v0.4.2.zip) 并解压。
+1. 下载 [Refined-ChatGPT-v0.4.3.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.4.3/Refined-ChatGPT-v0.4.3.zip) 并解压。
 2. 在 Chrome 打开 `chrome://extensions`，开启「开发者模式」，点「加载已解压的扩展程序」，选择含有 `manifest.json` 的文件夹。
 3. 刷新 ChatGPT，打开一段对话。控件根据 Chrome 界面语言自动显示简体中文或英文，支持浅色和深色主题。
 
-想先试试？下载并解压[源码包](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.4.2.zip)，用 Chrome 打开 [tests/outline.html](tests/outline.html) 体验目录和划线，或打开 [tests/index.html](tests/index.html) 对照复制结果。离线演示不会改动系统剪贴板。
+想先试试？下载并解压[源码包](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.4.3.zip)，用 Chrome 打开 [tests/outline.html](tests/outline.html) 体验目录和划线，或打开 [tests/index.html](tests/index.html) 对照复制结果。离线演示不会改动系统剪贴板。
 
 ## 隐私与本地数据
 

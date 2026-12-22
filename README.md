@@ -2,18 +2,15 @@
   <img src="docs/brand/logo.svg" width="88" height="88" alt="">
 </p>
 <h1 align="center">Refined ChatGPT</h1>
-<p align="center"><strong>Find earlier prompts, mark passages, and take answers to Markdown or Feishu Docs.</strong></p>
+<p align="center"><strong>Good answers shouldn’t get lost in long chats.</strong></p>
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>　
-  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.4.2/Refined-ChatGPT-v0.4.2.zip">Download for Chrome v0.4.2</a> ·
+  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.4.3/Refined-ChatGPT-v0.4.3.zip">Download for Chrome v0.4.3</a> ·
   <a href="#installation">Installation</a> ·
   <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/latest">Release notes</a>
 </p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/outline-en-dark.png">
-  <img src="docs/screenshots/outline-en.png" width="100%" alt="The chat outline is on turn three of eight. The reply shows a table, highlighted text and buttons for Markdown and Feishu.">
-</picture>
+<img src="docs/screenshots/outline-en.png" width="100%" alt="The chat outline is on turn three of eight. The reply shows a table, highlighted text and buttons for Markdown and Feishu.">
 
 *Screenshots show the Chrome extension running on a local sample conversation.*
 
@@ -21,34 +18,35 @@
 
 Eight turns into a chat, you want to revisit why the median was a better fit. Hover over the list icon or turn counter on the right, search for **median**, and click the matching prompt. The outline shows the chat title and your current turn. Use the arrows to move one prompt at a time.
 
-- **Compare answers.** Pin the outline and drag its left edge to resize it. The width carries across chats. Double-click the edge to reset it.
+- **Compare answers.** Pin the outline and drag its left edge to resize it. Double-click the edge to reset it. When space is tight, hover over the icons at the bottom to see their labels.
 - **Pick up where you left off.** The outline keeps prompts as they load. When you refresh or return to a chat, it restores the local list and merges newly loaded prompts.
 - **Find older turns.** Choose **Scan chat** to scroll up from the bottom, collect prompts and return to your reading position when possible. Scroll manually to interrupt. The scan can miss turns that ChatGPT never loads.
 
-[Outline settings](docs/screenshots/settings-en.png) let you choose **Fast** or **Smooth** jumps and pause or clear the cache for the current chat.
+Choose **Fast** or **Smooth** jumps in **Outline settings**. Width and jump preferences apply across chats. You can pause or clear the cache for just the current chat.
 
 ## Highlight a passage and keep its context
 
 Select text in a prompt or reply and click **Save excerpt** beside **Ask ChatGPT** for a pale green highlight. Hover over the button to choose a highlight, underline, wavy underline or strikethrough in five colors. Choosing a style or color saves it immediately.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/excerpts-en-dark.png">
-  <img src="docs/screenshots/excerpts-en.png" width="100%" alt="The selection toolbar offers four styles and five colors. The panel groups five saved passages by prompt, retaining their colors and marks.">
-</picture>
+<img src="docs/screenshots/excerpts-en.png" width="100%" alt="The selection toolbar offers four styles and five colors. The panel groups five saved passages by prompt, retaining their colors and marks.">
 
 Hover over the **bookmark** to search by prompt or passage. Click a heading to revisit the question, or click an excerpt to jump to the exact phrase. It briefly lights up so you can find it on the page.
 
 Click the **A** beside an excerpt to change its style. [Select the same passage again](docs/screenshots/remove-en.png) to **Remove excerpt**. Selecting part of it or the same words elsewhere lets you save a separate excerpt.
+
+<p align="center">
+  <img src="docs/screenshots/search-en.png" width="32%" alt="Search by keyword and keep the original turn numbers">
+  <img src="docs/screenshots/settings-en.png" width="32%" alt="Smooth jumps and per-chat cache controls">
+  <img src="docs/screenshots/style-en.png" width="32%" alt="Edit the style and color of a saved excerpt">
+</p>
 
 ## Copy one equation or the whole reply
 
 **For one equation**, hover over it and click **Copy formula source**. You get TeX without delimiters, ready for a Feishu `/eq` field. The button appears when the source is available.
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/formula-en-dark.png">
-    <img src="docs/screenshots/formula-en.png" width="615" alt="A Copy formula source button appears beside the mean equation, with Python code and both reply copy buttons below.">
-  </picture>
+  <img src="docs/screenshots/formula-en.png" width="49%" alt="Hover over an equation to copy its TeX">
+  <img src="docs/screenshots/formats-en.png" width="49%" alt="Choose images or diagram source and set the default in the Feishu menu">
 </p>
 
 **For a document**, wait for the reply to finish and use the buttons below it. Select a passage within that reply first to copy just that part.
@@ -59,15 +57,24 @@ Click the **A** beside an excerpt to change its style. [Select the same passage 
 | Feishu Docs, for editing | **Copy to Feishu** | Rich text and indented code, with equation and diagram source preferred by default |
 | Feishu Docs, for appearance | **Up arrow → Copy with images** | Display equations and diagrams as images where possible. Their contents are not editable. |
 
-In the [Feishu copy menu](docs/screenshots/formats-en.png), click the option text to use it once or check the box to make it the default. Copying a full reply may briefly open a Mermaid diagram’s source view, then restore the preview. Feishu decides how to interpret pasted content. Native equation and diagram editing remains unverified. [Preview the offline copy results](docs/preview-en.png)
+In the **Feishu copy menu**, click the option text to use it once or check the box to make it the default. Copying a full reply may briefly open a Mermaid diagram’s source view, then restore the preview. Feishu decides how to interpret pasted content. Native equation and diagram editing remains unverified.
+
+<details>
+<summary>Preview the copied rich text and Mermaid source</summary>
+
+<img src="docs/preview-en.png" width="100%" alt="Two sample replies with equations, code and a diagram next to the rich text and Markdown received by the offline demo.">
+
+The local demo shows what the extension copies. Feishu may format it differently when you paste.
+
+</details>
 
 ## Installation
 
-1. Download [Refined-ChatGPT-v0.4.2.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.4.2/Refined-ChatGPT-v0.4.2.zip) and extract it.
+1. Download [Refined-ChatGPT-v0.4.3.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.4.3/Refined-ChatGPT-v0.4.3.zip) and extract it.
 2. Open `chrome://extensions`, turn on **Developer mode**, select **Load unpacked**, and choose the folder containing `manifest.json`.
 3. Refresh ChatGPT and open a conversation. Controls follow Chrome’s interface language, using Simplified Chinese for Chinese locales and English otherwise. Light and dark themes are supported.
 
-**Try it offline.** Extract the [source ZIP](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.4.2.zip) and open [tests/outline.html](tests/outline.html) in Chrome for navigation and highlighting, or [tests/index.html](tests/index.html) to preview copied content. The demo leaves your system clipboard untouched.
+**Try it offline.** Extract the [source ZIP](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.4.3.zip) and open [tests/outline.html](tests/outline.html) in Chrome for navigation and highlighting, or [tests/index.html](tests/index.html) to preview copied content. The demo leaves your system clipboard untouched.
 
 ## Privacy and local data
 

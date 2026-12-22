@@ -263,18 +263,19 @@
     .remove svg{width:15px;height:15px}
     .remove.confirm{background:light-dark(#fff0eb,#542722);color:light-dark(#b43018,#ffc2ae)}
     .remove.confirm:enabled:hover{background:light-dark(#ffe5dc,#69362d)}
-    footer{margin-top:8px;border-top:1px solid var(--line);padding:10px 12px 12px;gap:6px;flex-wrap:wrap}
-    footer button{font-size:12px;font-weight:500;flex:1 0 auto;padding:0 7px;gap:4px;white-space:nowrap}
+    footer{margin-top:8px;border-top:1px solid var(--line);padding:10px 10px 12px;gap:5px;justify-content:space-evenly}
+    footer button{font-size:12px;font-weight:500;flex:1 0 auto;padding:0 5px;gap:4px;white-space:nowrap}
     footer button svg{width:15px;height:15px}
     footer .scan{background:var(--hover)}
     footer .scan:enabled:hover,.settings[aria-expanded=true]:enabled:hover{background:var(--active)}
-    :host([lang=en]) footer{gap:4px;padding-inline:10px}
-    :host([lang=en]) footer button{padding-inline:4px}
-    @container (width > 280px){:host([lang=en]) footer button svg{display:none}}
+    /* 三个按钮一起切换，保留图标和完整的无障碍名称。 */
+    @container (max-width:356px){
+      :host([lang=en]) footer button{flex:none;padding:0}
+      :host([lang=en]) footer span{display:none}
+    }
     @container (max-width:280px){
-      footer{gap:4px;padding-inline:8px}
-      footer button{padding:0 4px}
-      footer button:not(.scan){font-size:0;gap:0;padding:0;flex:none}
+      footer button{flex:none;padding:0}
+      footer span{display:none}
     }
     @container (max-width:246px){
       header{flex-wrap:wrap;padding:10px;gap:4px}
@@ -299,6 +300,8 @@
     outline:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',
     previousPrompt:'m6 15 6-6 6 6', nextPrompt:'m6 9 6 6 6-6',
     firstPrompt:'M5 4h14M12 20V8m-6 6 6-6 6 6', latest:'M5 20h14M12 4v12m-6-6 6 6 6-6',
+    scan:'M8 4H5a1 1 0 0 0-1 1v3m12-4h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m8 0h3a1 1 0 0 0 1-1v-3M3 12h18',
+    stopScan:'M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z',
     pinOutline:'M8 4h8m-7 0v6l-4 4v1h14v-1l-4-4V4m-3 11v6',
     cache:'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0M4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
     settings:'M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
@@ -409,9 +412,9 @@
   note.setAttribute('role','status');
   note.hidden = true;
   const footer = element('footer', panel);
-  const first = button(footer, 'first', () => jump(0), 'firstPrompt');
+  const first = button(footer, 'first', () => jump(0));
   const scan = button(footer, 'scan', () => scanning ? stopScan(true) : scanChat());
-  const latest = button(footer, 'latest', () => jump(items.length - 1, true), 'latest');
+  const latest = button(footer, 'latest', () => jump(items.length - 1, true));
   let items = [], mounted = [], current = -1, pinned = false, frame = 0, page = location.pathname;
   let cache, cacheKey;
   let entries = [], viewingExcerpts = false;
@@ -634,6 +637,14 @@
     if (tabTitle) titleChanges.observe(tabTitle, options);
     if (titleLink) titleChanges.observe(titleLink, {...options,attributeFilter:['href']});
   }
+  function updateScanButton() {
+    const key = scanning ? 'stopScan' : 'scan';
+    describe(scan, key);
+    if (!scanning) scan.title += ' · ' + t('scanHint');
+    scan.replaceChildren();
+    icon(scan, key);
+    element('span', scan, '', t(key));
+  }
   function localize() {
     host.lang = i18n.locale;
     jumpTitle.textContent = t('jumpAnimation');
@@ -659,14 +670,13 @@
     excerptView.textContent = t('excerpts');
     promptView.setAttribute('aria-pressed',String(!viewingExcerpts));
     excerptView.setAttribute('aria-pressed',String(viewingExcerpts));
-    scan.textContent = t(scanning ? 'stopScan' : 'scan');
-    scan.title = t('scanHint');
+    updateScanButton();
     for (const [el, key] of [[prev,'previousPrompt'],[next,'nextPrompt'],[open,'outline'],[close,'closeOutline']]) describe(el, key);
     for (const [el, key] of [[first,'firstPrompt'],[latest,'latest']]) {
       describe(el, key);
       el.replaceChildren();
       icon(el, key);
-      el.append(t(key));
+      element('span', el, '', t(key));
     }
     setPinned(pinned);
   }
@@ -1109,7 +1119,7 @@
     if (!scanning) return;
     const {container, anchor, offset, top} = scanning;
     scanning = null;
-    scan.textContent = t('scan');
+    updateScanButton();
     cache?.flush();
     if (!restore || container !== scroller || page !== location.pathname) return;
     scroll(anchor ? anchor.top + offset : top);
@@ -1122,7 +1132,7 @@
     const anchor = items[current];
     const top = scroller.scrollTop;
     const job = scanning = {container:scroller, anchor, top, offset:top - (anchor?.top || 0)};
-    scan.textContent = t('stopScan');
+    updateScanButton();
     const active = () => job === scanning && page === location.pathname && scroller === job.container;
     scroll(scroller.scrollHeight);
     let lastTop = Infinity, stalled = 0;
