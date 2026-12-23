@@ -5,6 +5,8 @@
   const mathSelector = '.katex-display,.katex,.katex-mathml,mjx-container,math,[data-tex],[data-latex],[data-math]';
   const mermaidSelector = '.mermaid,[data-mermaid-source],[data-type="mermaid"],[data-chatgpt-mermaid-preview],[data-mermaid-render-status]';
   const chartSelector = mermaidSelector + ',[data-diagram-source],[data-type="diagram"]';
+  const codePanelSelector = '[data-code-block],[data-markdown-copy="code-block"]';
+  const codeContainerSelector = codePanelSelector + ',[data-chatgpt-copy-code],[data-code-block-source]';
   const maxImages = 40;
   const blocks = new Set('p div section article figure figcaption h1 h2 h3 h4 h5 h6 blockquote ul ol li table caption thead tbody tfoot tr th td'.split(' '));
   const inline = new Set('strong b em i s del u sub sup'.split(' '));
@@ -192,10 +194,45 @@
     }
   }
 
+  function codeLanguage(...nodes) {
+    for (const node of nodes) {
+      const lang = node?.getAttribute('data-language') || '';
+      if (/^[\w.+#-]+$/.test(lang)) return lang.toLowerCase();
+      const cls = node?.getAttribute('class')?.match(/(?:^|\s)(?:language|lang)-([\w.+#-]+)(?=\s|$)/);
+      if (cls) return cls[1];
+    }
+    return '';
+  }
+
+  // ChatGPT 有时直接在源码区放 code，有时用 pre 包裹。只取代码正文，
+  // 跳过同级的语言栏、执行结果，以及隐藏的副本。
+  function panelSource(panel) {
+    const hasSource = panel.querySelector('[data-code-block-source]');
+    const candidates = panel.matches('pre,code') ? [panel] : panel.querySelectorAll('pre,code');
+    for (const node of candidates) {
+      if (hasSource && !node.closest('[data-code-block-source]')) continue;
+      let parent = node;
+      while (parent !== panel && visible(parent) &&
+        !parent.matches('[data-markdown-copy="exclude"],[data-code-block-controls],[data-code-block-preview-pane],[data-code-block-output]')) {
+        parent = parent.parentElement;
+      }
+      if (parent === panel) return node;
+    }
+    return null;
+  }
+
+  function literalCode(el, range, panel) {
+    const codes = el.localName === 'pre' ? el.querySelectorAll('code') : [];
+    const code = codes.length === 1 ? codes[0] : el;
+    const text = literal(code, range);
+    if (!text) return null;
+    const lang = codeLanguage(code, el, panel, panel?.closest('[data-chatgpt-copy-code]'));
+    return {kind:'code', text, lang, block:!!panel || el.localName === 'pre'};
+  }
+
   // 新版的可视 CodeMirror 位于 aria-hidden 容器内。只从已确认的代码块读取行，
   // 不遍历外层语言栏、行号、执行输出或无障碍副本。
   function editorCode(block, editor, range) {
-    const lang = editor.getAttribute('data-language') || block.getAttribute('data-language') || '';
     const rows = Array.from(editor.children).filter(row => inside(row, range));
     if (rows.some(row => row.matches('.cm-gap'))) {
       throw new CopyError(t('incompleteCode'));
@@ -206,7 +243,7 @@
       return literal(line, range);
     }).join('\n');
     if (!text) return null;
-    return {kind: 'code', text, lang: /^[\w.+#-]+$/.test(lang) ? lang : '', block: true};
+    return {kind: 'code', text, lang: codeLanguage(editor, block), block: true};
   }
 
   function mermaidCode(panel, code, range, media) {
@@ -228,12 +265,16 @@
     }
     if (el.nodeType !== Node.ELEMENT_NODE || !visible(el)) return null;
     const tag = el.localName;
-    if (el.hasAttribute('data-code-block')) {
+    if (el.matches(codeContainerSelector) && !el.querySelector(codePanelSelector)) {
       const editor = el.querySelector('.cm-content');
       if (editor?.querySelector('.cm-line,.cm-gap')) return editorCode(el, editor, range);
-      if (el.matches('[data-language="mermaid" i]') && !el.querySelector('[data-chatgpt-mermaid-preview]')) {
-        const source = el.querySelector('[data-code-block-source] code[data-language="mermaid" i],pre code');
-        return mermaidCode(el, source, range, media);
+      if (!el.querySelector('[data-chatgpt-mermaid-preview]')) {
+        if (el.matches('[data-language="mermaid" i]')) {
+          const source = el.querySelector('[data-code-block-source] code[data-language="mermaid" i],pre code');
+          return mermaidCode(el, source, range, media);
+        }
+        const source = panelSource(el);
+        if (source) return literalCode(source, range, el);
       }
     }
     const pending = pendingMermaid(el);
@@ -244,11 +285,7 @@
     if (el.matches('.mermaid') && !el.matches('svg,canvas,img,[data-mermaid-source],[data-source]') &&
         !el.querySelector('svg,canvas,img,[data-mermaid-source]')) return mermaidCode(el, el, range, media);
     if ((tag === 'pre' || tag === 'code') && !(el.matches(chartSelector) && el.querySelector('svg,canvas,img'))) {
-      const codes = tag === 'pre' ? el.querySelectorAll('code') : [];
-      const code = codes.length === 1 ? codes[0] : el;
-      const text = literal(code, range);
-      const lang = (code.className + ' ' + el.className).match(/(?:^|\s)(?:language|lang)-([\w.+#-]+)/)?.[1] || '';
-      return text ? {kind: 'code', text, lang, block: tag === 'pre'} : null;
+      return literalCode(el, range);
     }
     if (el.matches(mathSelector)) {
       const item = mathInfo(el);

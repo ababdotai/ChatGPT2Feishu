@@ -355,4 +355,30 @@ export async function checkTurns(send, manifest) {
   assert.ok(images.text.includes(source) && images.text.includes('D-->E'));
   assert.ok(await evalJS('Math.abs(pending.scrollHeight - pending.scrollTop - pending.clientHeight) <= 1'));
   console.log('PASS 懒加载相邻图表，编辑模式直接复制两份源码，图片模式按原顺序补载两张 PNG 并恢复滚动位置');
+
+  const json = JSON.stringify({tool:'send_email',arguments:{
+    recipient:'alice@example.com',subject:'Weekly Report',attachment:'report.pdf'
+  }},null,2);
+  await evalJS(`
+    pending.style.cssText = '';
+    const jsonBlock = document.createElement('div');
+    Object.assign(jsonBlock.dataset,{codeBlock:'',markdownCopy:'code-block',language:'json'});
+    const heading = document.createElement('div');
+    heading.dataset.markdownCopy = 'exclude';
+    heading.textContent = 'JSON';
+    const body = document.createElement('div');
+    body.dataset.codeBlockSource = '';
+    const jsonCode = document.createElement('code');
+    jsonCode.dataset.language = 'json';
+    jsonCode.appendChild(document.createElement('span')).textContent = ${JSON.stringify(json)};
+    body.append(jsonCode);
+    jsonBlock.append(heading,body);
+    prose.replaceChildren('例如：',jsonBlock,'下一段');
+  `);
+  await settle();
+  const feishuJson = await click('rowC','Copy to Feishu',17);
+  assert.equal(feishuJson.text,'例如：\n\n'+json+'\n\n下一段');
+  assert.ok(feishuJson.html.includes('<pre><code class="language-json">'+json.replaceAll('"','&quot;')+'</code></pre>'));
+  assert.deepEqual(await click('rowC','Copy as Markdown',18), {text:'例如：\n\n```json\n'+json+'\n```\n\n下一段'});
+  console.log('PASS 点击飞书和 Markdown 按钮，多行 JSON 分别写入单个 pre 代码块和带语言的围栏，前后正文独立');
 }

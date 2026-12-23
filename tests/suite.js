@@ -303,6 +303,44 @@ async function runChecks() {
     put('<pre><code><span class="line">a</span>\n<span class="line"></span>\n<span class="line">\tb</span></code></pre>');
     eq((await api.convert(fixture)).text,'a\n\n\tb');
   });
+  test('ChatGPT 无 pre 的源码独立成块，两种飞书模式和 Markdown 都排除语言栏，保留行内代码', async () => {
+    put('<p>例如：</p><div data-code-block data-markdown-copy="code-block" data-language="json">' +
+      '<div data-markdown-copy="exclude">JSON<button>复制代码</button></div>' +
+      '<div data-code-block-source aria-hidden="true"><code>SECRET</code></div>' +
+      '<div data-code-block-source><code data-language="json"><span>{\n  <span>"x"</span>: "&lt;&amp;&gt;"\n}</span></code></div>' +
+      '<div>运行输出</div></div><p>调用 <code>send_email</code>。</p>');
+    const json = '{\n  "x": "<&>"\n}';
+    for (const mode of ['editable','visual']) {
+      const out = await api.convert(fixture,{mode});
+      eq(out.text,'例如：\n\n' + json + '\n\n调用 send_email。');
+      eq(out.html,'<div><p>例如：</p><pre><code class="language-json">{\n  &quot;x&quot;: &quot;&lt;&amp;&gt;&quot;\n}</code></pre>' +
+        '<p>调用 <code>send_email</code>。</p></div>');
+    }
+    eq((await api.convert(fixture,md)).text,'例如：\n\n```json\n'+json+'\n```\n\n调用 `send_email`。');
+  });
+  test('ChatGPT 嵌套 pre 从外层取语言，连续代码块不混入标题、隐藏副本或过期的复制属性', async () => {
+    put('<div data-chatgpt-copy-code data-language="bash"><div data-code-block data-markdown-copy="code-block">' +
+      '<div data-markdown-copy="exclude">Bash<button>复制</button></div>' +
+      '<div hidden><pre><code>SECRET</code></pre></div><div><pre><code><span>echo</span> hi</code></pre></div></div></div>' +
+      '<div data-markdown-copy="code-block"><div>Text</div><div data-code-block-source>' +
+      '<code data-language="text">```\n\tend</code></div></div>');
+    fixture.lastChild.dataset.markdownCopyText = '```python\nSECRET\n```';
+    eq((await api.convert(fixture,md)).text,'```bash\necho hi\n```\n\n````text\n```\n\tend\n````');
+    const out = await api.convert(fixture);
+    eq(out.text,'echo hi\n\n```\n\tend');
+    eq(out.html.split('<pre>').length-1,2);
+  });
+  test('普通源码只复制选区，保留空行和缩进，不带相邻行或非法语言属性', async () => {
+    put('<div data-code-block><div>Python</div><div data-code-block-source>' +
+      '<code><span>abc</span>\n\n<span>  def</span></code></div></div>');
+    const code = fixture.querySelector('code');
+    code.dataset.language = 'py" onclick="bad';
+    const r = range(code.firstChild.firstChild,1,code.lastChild.firstChild,4);
+    eq((await api.convert(fixture,{range:r})).html,'<div><pre><code>bc\n\n  de</code></pre></div>');
+    eq((await api.convert(fixture,{...md,range:r})).text,'```\nbc\n\n  de\n```');
+    r.selectNode(fixture.querySelector('[data-code-block] > div'));
+    await fails(() => api.convert(fixture,{range:r}));
+  });
   test('CodeMirror 跨行选区按字符裁剪，跳过行号、重复层和不安全的语言标记', async () => {
     put('<div data-code-block><div aria-hidden="true"><div class="cm-gutters">1</div><div class="cm-content"><div class="cm-line">abc</div><div class="cm-line"><br></div><div class="cm-line">  def</div></div></div><div class="sr-only">abc def</div></div>');
     const editor = fixture.querySelector('.cm-content');
