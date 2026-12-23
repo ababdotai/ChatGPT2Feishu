@@ -6,7 +6,7 @@
   Find a prompt, jump to a section and mark what matters. Copy a passage or a full reply to Markdown or Feishu.</p>
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>　
-  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.0/Refined-ChatGPT-v0.5.0.zip">Download for Chrome v0.5.0</a> ·
+  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.1/Refined-ChatGPT-v0.5.1.zip">Download for Chrome v0.5.1</a> ·
   <a href="#installation">Installation</a> ·
   <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/latest">Release notes</a>
 </p>
@@ -75,11 +75,11 @@ The local demo shows what the extension copies. Feishu may format it differently
 
 ## Installation
 
-1. Download [Refined-ChatGPT-v0.5.0.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.0/Refined-ChatGPT-v0.5.0.zip) and extract it.
+1. Download [Refined-ChatGPT-v0.5.1.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.1/Refined-ChatGPT-v0.5.1.zip) and extract it.
 2. Open `chrome://extensions`, turn on **Developer mode**, select **Load unpacked**, and choose the folder containing `manifest.json`.
 3. Refresh ChatGPT and open a conversation. Controls follow Chrome’s interface language, using Simplified Chinese for Chinese locales and English otherwise. Light and dark themes are supported.
 
-**Try it offline.** Extract the [source ZIP](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.5.0.zip) and open [tests/outline.html](tests/outline.html) in Chrome for navigation and highlighting, or [tests/index.html](tests/index.html) to preview copied content. The demo leaves your system clipboard untouched.
+**Try it offline.** Extract the [source ZIP](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.5.1.zip) and open [tests/outline.html](tests/outline.html) in Chrome for navigation and highlighting, or [tests/index.html](tests/index.html) to preview copied content. The demo leaves your system clipboard untouched.
 
 ## Privacy and local data
 

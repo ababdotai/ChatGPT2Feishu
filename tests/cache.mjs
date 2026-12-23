@@ -81,7 +81,7 @@ export async function checkCache(send, evaluate) {
     `);
     const css = readFileSync(new URL('../extension/excerpts.css',import.meta.url),'utf8');
     await run('document.head.appendChild(document.createElement("style")).textContent='+JSON.stringify(css));
-    for (const file of ['i18n.js','outline-cache.js','excerpt-style.js','excerpts.js','outline.js']) {
+    for (const file of ['search-input.js','i18n.js','outline-cache.js','excerpt-style.js','excerpts.js','outline.js']) {
       const code = readFileSync(new URL('../extension/'+file,import.meta.url),'utf8');
       await run('((location)=>{'+code+'\n})(route)');
     }
@@ -104,7 +104,23 @@ export async function checkCache(send, evaluate) {
     assert.equal(await run('state().outlineWidth'),undefined);
   });
   assert.equal(await run('state().outlineWidth'),224);
+  // 页面脚本和扩展运行在不同的 JS 环境中，页面的捕获监听也不能收到搜索词。
+  await evaluate(`
+    const pageInput = document.createElement('textarea');
+    document.body.append(pageInput);
+    const redirect = e => {
+      if (e.target.matches('[data-refined-chatgpt-outline]')) pageInput.focus();
+    };
+    window.addEventListener('beforeinput', redirect, true);
+    document.addEventListener('input', redirect, true);
+  `);
   await send('Input.insertText',{text:'SEARCH_SECRET'});
+  assert.ok(await ui.read('this.activeElement === $("input") && $("input").value === "SEARCH_SECRET"'));
+  await evaluate(`
+    window.removeEventListener('beforeinput', redirect, true);
+    document.removeEventListener('input', redirect, true);
+    pageInput.remove();
+  `);
   await wait(380);
   const cache = await run('state()');
   const stored = cache['outline:v1:topic-a'].rows;

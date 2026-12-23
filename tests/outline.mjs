@@ -224,6 +224,55 @@ export async function checkOutline(send, evaluate, language) {
   assert.equal(await progress(), '6/8');
   console.log('PASS 搜索、清空并继续输入、无结果提示、原始编号、方向键、Enter 和 Escape 焦点恢复');
 
+  // 模拟在捕获阶段将输入转到聊天框的页面。用真实按键和输入法事件覆盖 Input.insertText 跳过的路径。
+  await click('.open');
+  await click('.pin');
+  await click('input');
+  await evaluate(`
+    const shortcutTest = new AbortController();
+    const searchHost = document.querySelector('[data-refined-chatgpt-outline]');
+    const leaked = [];
+    composer.style.cssText='position:fixed;left:20px;top:4px;z-index:2';
+    document.body.append(composer);
+    for (const type of ['keydown','keypress','keyup','beforeinput','input','compositionstart','compositionend']) {
+      for (const target of [window,document]) target.addEventListener(type, e => {
+        if (e.target !== searchHost) return;
+        leaked.push(type);
+        composer.focus();
+      },{capture:true,signal:shortcutTest.signal});
+    }
+  `);
+  // 封闭的 Shadow DOM 对外只暴露宿主，快捷键扩展需能识别它正在编辑。
+  assert.ok(await evaluate('document.activeElement === searchHost && searchHost.isContentEditable'));
+  const typeLetter = async letter => {
+    for (const type of ['keyDown','keyUp']) await send('Input.dispatchKeyEvent',{
+      type,key:letter,code:'Key'+letter.toUpperCase(),windowsVirtualKeyCode:letter.toUpperCase().charCodeAt(0),
+      text:type === 'keyDown' ? letter : ''
+    });
+  };
+  for (const letter of 'fjkg') await typeLetter(letter);
+  assert.ok(await read('this.activeElement === $("input") && $("input").value === "fjkg"'));
+  await click('.clear');
+  await send('Input.imeSetComposition',{text:'zongjie',selectionStart:7,selectionEnd:7});
+  await key('ArrowDown');
+  await key('Enter');
+  assert.ok(await read('this.activeElement === $("input") && !$("nav").hidden'));
+  await send('Input.insertText',{text:'总结'});
+  await settle();
+  assert.ok(await read('this.activeElement === $("input") && $("input").value === "总结"'));
+  assert.deepEqual(await evaluate('[leaked,composer.value]'),[[],'']);
+  await evaluate('shortcutTest.abort()');
+  for (const type of ['mousePressed','mouseReleased']) {
+    await send('Input.dispatchMouseEvent',{type,x:45,y:15,button:'left',clickCount:1});
+  }
+  await typeLetter('f');
+  assert.ok(await evaluate('document.activeElement === composer && composer.value === "f" && !searchHost.isContentEditable'));
+  assert.ok(await read('!$("nav").hidden && $("input").value === "总结"'));
+  await evaluate('composer.remove()');
+  await click('.close');
+  console.log('PASS 固定目录时快捷键与中文输入法不串到聊天框，主动点回聊天框后恢复正常输入');
+
+
   await click('.open');
   await click('.pin');
   await click('.latest');

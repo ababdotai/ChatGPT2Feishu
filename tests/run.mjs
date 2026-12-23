@@ -12,7 +12,12 @@ import {checkCache} from './cache.mjs';
 
 const manifest = JSON.parse(readFileSync(new URL('../extension/manifest.json', import.meta.url)));
 assert.equal(manifest.manifest_version, 3);
-assert.deepEqual(manifest.content_scripts.map(it => it.matches), [['https://chatgpt.com/*', 'https://chat.openai.com/*']]);
+const sites = ['https://chatgpt.com/*', 'https://chat.openai.com/*'];
+assert.equal(manifest.content_scripts.length,2);
+assert.deepEqual(manifest.content_scripts[0].matches,sites);
+assert.deepEqual(manifest.content_scripts[1],{
+  matches:sites, js:['search-input.js'], run_at:'document_start', all_frames:false
+});
 assert.deepEqual(manifest.permissions,['storage']);
 assert.deepEqual(manifest.content_scripts[0].css,['excerpts.css']);
 assert.ok(manifest.content_scripts[0].js.includes('excerpts.js'));

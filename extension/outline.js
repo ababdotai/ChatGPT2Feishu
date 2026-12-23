@@ -1186,10 +1186,9 @@
     if (['Escape','ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key)) interrupt();
   }, true);
 
-  input.addEventListener('input', filter);
-  panel.addEventListener('keydown', e => {
+  function panelKeyDown(e, target = e.target) {
     e.stopPropagation();
-    if (e.isComposing) return;
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       if (!settingsMenu.hidden) {
@@ -1200,20 +1199,23 @@
         closeEditor();
         trigger?.focus({preventScroll:true});
       } else expand(false);
-    } else if (e.key === 'Enter' && e.target === input) {
+    } else if (e.key === 'Enter' && target === input) {
       e.preventDefault();
       if (viewingExcerpts) {
         if (firstExcerpt) jumpToExcerpt(firstExcerpt);
       } else jump(items.findIndex(item => !item.button.hidden));
-    } else if (['ArrowDown','ArrowUp'].includes(e.key) && (e.target === input || e.target.matches('.item,.quote'))) {
+    } else if (['ArrowDown','ArrowUp'].includes(e.key) && (target === input || target.matches('.item,.quote'))) {
       e.preventDefault();
       const results = viewingExcerpts ? [...excerptsList.querySelectorAll('.quote')] :
         items.filter(item => !item.button.hidden).map(item => item.button);
-      const index = results.indexOf(e.target);
+      const index = results.indexOf(target);
       const nextIndex = e.key === 'ArrowDown' ? index + 1 : index < 0 ? results.length - 1 : index - 1;
       (results[nextIndex] || input).focus();
     }
-  });
+  }
+  panel.addEventListener('keydown', panelKeyDown);
+  input.addEventListener('input', filter);
+  globalThis.RefinedChatGPTSearch?.(host, input, panelKeyDown, filter);
   for (const type of ['pointerdown','focusin']) {
     root.addEventListener(type, e => {
       if (!settingsMenu.contains(e.target) && !settingsButton.contains(e.target)) closeSettings();

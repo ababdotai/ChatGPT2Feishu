@@ -6,7 +6,7 @@
   左侧跳章节，右侧找提问和摘记。选中一段或整条回答，复制到 Markdown 或飞书。</p>
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>　
-  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.0/Refined-ChatGPT-v0.5.0.zip">下载 Chrome 扩展 v0.5.0</a> ·
+  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.1/Refined-ChatGPT-v0.5.1.zip">下载 Chrome 扩展 v0.5.1</a> ·
   <a href="#安装">安装</a> ·
   <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/latest">更新说明</a>
 </p>
@@ -75,11 +75,11 @@
 
 ## 安装
 
-1. 下载 [Refined-ChatGPT-v0.5.0.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.0/Refined-ChatGPT-v0.5.0.zip) 并解压。
+1. 下载 [Refined-ChatGPT-v0.5.1.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.1/Refined-ChatGPT-v0.5.1.zip) 并解压。
 2. 在 Chrome 打开 `chrome://extensions`，开启「开发者模式」，点「加载已解压的扩展程序」，选择含有 `manifest.json` 的文件夹。
 3. 刷新 ChatGPT，打开一段对话。控件根据 Chrome 界面语言自动显示简体中文或英文，支持浅色和深色主题。
 
-想先试试？下载并解压[源码包](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.5.0.zip)，用 Chrome 打开 [tests/outline.html](tests/outline.html) 体验目录和划线，或打开 [tests/index.html](tests/index.html) 对照复制结果。离线演示不会改动系统剪贴板。
+想先试试？下载并解压[源码包](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.5.1.zip)，用 Chrome 打开 [tests/outline.html](tests/outline.html) 体验目录和划线，或打开 [tests/index.html](tests/index.html) 对照复制结果。离线演示不会改动系统剪贴板。
 
 ## 隐私与本地数据
 
