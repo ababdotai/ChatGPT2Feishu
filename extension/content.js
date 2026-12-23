@@ -346,6 +346,8 @@
   function reconcile() {
     frame = 0;
     const current = new Set(Array.from(document.querySelectorAll(answer)).filter(isAnswer));
+    // 复制与回答目录使用完全相同的正文边界，避免重复识别同一轮。
+    globalThis.RefinedChatGPTAnswerOutline?.update([...current]);
     for (const [reply, tool] of tools) {
       if (current.has(reply)) continue;
       tools.delete(reply);

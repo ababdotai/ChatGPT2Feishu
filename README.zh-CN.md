@@ -2,21 +2,24 @@
   <img src="docs/brand/logo.svg" width="88" height="88" alt="">
 </p>
 <h1 align="center">Refined ChatGPT</h1>
-<p align="center"><strong>别让好答案淹没在长对话里。</strong></p>
+<p align="center"><strong>别让好答案淹没在长对话里。</strong><br>
+  左侧跳章节，右侧找提问和摘记。选中一段或整条回答，复制到 Markdown 或飞书。</p>
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>　
-  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.4.3/Refined-ChatGPT-v0.4.3.zip">下载 Chrome 扩展 v0.4.3</a> ·
+  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.0/Refined-ChatGPT-v0.5.0.zip">下载 Chrome 扩展 v0.5.0</a> ·
   <a href="#安装">安装</a> ·
   <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/latest">更新说明</a>
 </p>
 
-<img src="docs/screenshots/outline-zh.png" width="100%" alt="在八轮对话中定位到第三次提问。左侧回答保留表格和彩色划线，下方是 Markdown 和飞书复制按钮。">
+<img src="docs/screenshots/answer-outline-zh.png" width="100%" alt="左侧回答目录定位到「1.25 秒，还是 1.78 秒？」，中间的回答用三种划线标出结论和异常值，右侧按提问汇总五条摘记。下方可复制到 Markdown 或飞书。">
 
-*截图使用本地示例对话，目录、划线和复制控件均由 Chrome 中的扩展实际渲染。*
+*Chrome 实拍 · 本地还原 ChatGPT 界面，使用示例对话展示扩展。*
 
-## 回到那次提问
+## 找回那次提问，跳到那一节
 
-聊到第八轮，想再看第三轮里为什么选中位数？把鼠标移到右侧的目录图标或轮次数字上，搜「中位数」，点提问就能回到当时的回答。目录顶部显示当前话题名，上下箭头可以逐轮翻阅。
+聊到第八轮，还想看第三轮里为什么选中位数？悬停在[右侧提问目录](docs/screenshots/outline-zh.png)的图标或轮次数字上，搜「中位数」，点提问回到第三轮。也可以用上下箭头逐轮翻阅。
+
+**左侧回答目录**会随当前回答切换。点「1.25 秒，还是 1.78 秒？」就能直接回到结论。滚动时，目录会高亮正在读的小节。左侧空间不足时，点目录图标展开。回答没有标题时，目录自动隐藏。
 
 - **边读边对照**　点图钉固定目录，拖动左边缘调节宽度，双击恢复默认。空间不足时，底部只显示图标，悬停即可查看操作名称。
 - **接着上次读**　滚动时，目录会累积已经加载过的提问。刷新或切回话题时，先显示本机缓存，再合并新内容。
@@ -72,11 +75,11 @@
 
 ## 安装
 
-1. 下载 [Refined-ChatGPT-v0.4.3.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.4.3/Refined-ChatGPT-v0.4.3.zip) 并解压。
+1. 下载 [Refined-ChatGPT-v0.5.0.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.0/Refined-ChatGPT-v0.5.0.zip) 并解压。
 2. 在 Chrome 打开 `chrome://extensions`，开启「开发者模式」，点「加载已解压的扩展程序」，选择含有 `manifest.json` 的文件夹。
 3. 刷新 ChatGPT，打开一段对话。控件根据 Chrome 界面语言自动显示简体中文或英文，支持浅色和深色主题。
 
-想先试试？下载并解压[源码包](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.4.3.zip)，用 Chrome 打开 [tests/outline.html](tests/outline.html) 体验目录和划线，或打开 [tests/index.html](tests/index.html) 对照复制结果。离线演示不会改动系统剪贴板。
+想先试试？下载并解压[源码包](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.5.0.zip)，用 Chrome 打开 [tests/outline.html](tests/outline.html) 体验目录和划线，或打开 [tests/index.html](tests/index.html) 对照复制结果。离线演示不会改动系统剪贴板。
 
 ## 隐私与本地数据
 

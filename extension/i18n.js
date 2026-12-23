@@ -11,6 +11,9 @@
   // 文案随脚本一同加载，扩展和无网络的离线样例共用，无需请求语言包。
   const messages = {
     outline: ['对话目录', 'Chat outline'],
+    answerOutline: ['回答目录', 'Answer outline'],
+    showAnswerOutline: ['展开回答目录', 'Show answer outline'],
+    hideAnswerOutline: ['收起回答目录', 'Collapse answer outline'],
     excerptStyle: ['划线样式', 'Annotation style'],
     styleError: ['样式未保存，请重试', 'Style not saved. Try again.'],
     highlight: ['高亮', 'Highlight'],

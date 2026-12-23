@@ -621,6 +621,13 @@ export async function checkCache(send, evaluate) {
       const css = await ui.read('$(".quote span").getAttribute("style")');
       assert.ok(css.includes('-'+color+')'));
       assert.ok(css.includes({underline:'underline',strike:'line-through',wavy:'wavy',highlight:'background-color'}[line]));
+      if (line === 'underline' || line === 'wavy') {
+        // 正文和摘记列表字号不同，检查实际绘制样式按各自字号留出下伸笔画的空间。
+        const ratio = '(s => parseFloat(s.textUnderlineOffset) / parseFloat(s.fontSize))';
+        const body = await run(ratio + '(getComputedStyle(firstReply,"::highlight(refined-chatgpt-excerpt-'+line+'-'+color+')"))');
+        const list = await ui.read(ratio + '(getComputedStyle($(".quote span")))');
+        assert.ok(Math.abs(body - .35) < .01 && Math.abs(list - body) < .01, '下划线间距不一致 '+line+' '+color);
+      }
     }
   }
   await ui.click('.ink-edit');

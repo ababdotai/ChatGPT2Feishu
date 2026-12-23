@@ -298,6 +298,8 @@
     remove:'M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6',
     confirm:'m5 12 4 4L19 6',
     outline:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',
+    answerOutline:'M4 5h16M4 10h2m4 0h10M4 15h2m4 0h10M4 20h2m4 0h10',
+    collapseAnswer:'m11 6-6 6 6 6m8-12-6 6 6 6',
     previousPrompt:'m6 15 6-6 6 6', nextPrompt:'m6 9 6 6 6-6',
     firstPrompt:'M5 4h14M12 20V8m-6 6 6-6 6 6', latest:'M5 20h14M12 4v12m-6-6 6 6 6-6',
     scan:'M8 4H5a1 1 0 0 0-1 1v3m12-4h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m8 0h3a1 1 0 0 0 1-1v-3M3 12h18',
@@ -984,7 +986,7 @@
         resolve(false);
       };
       function tick(now) {
-        if (job !== seeking || page !== location.pathname || !container.isConnected) {
+        if (job !== seeking || page !== location.pathname || !container.isConnected || job.target?.isConnected === false) {
           if (job === seeking) cancelJump();
           else resolve(false);
           return;
@@ -1007,6 +1009,20 @@
       id = requestAnimationFrame(tick);
     });
   }
+
+  // 两侧共用跳转偏好和中断逻辑。回答标题只在当前已挂载的正文内定位。
+  async function jumpHeading(target, container) {
+    interrupt();
+    if (!target.isConnected || !container.isConnected || page !== location.pathname) return false;
+    const job = seeking = {target};
+    landed = undefined;
+    const destination = () => container.scrollTop + target.getBoundingClientRect().top - origin(container) - inset(container);
+    if (!await moveTo(job, container, destination) || job !== seeking) return false;
+    seeking = null;
+    track();
+    return true;
+  }
+  const followPrompt = globalThis.RefinedChatGPTAnswerOutline?.connect({element,button,icon,scrollParent,inset,jumpHeading});
 
   const excerpts = globalThis.RefinedChatGPTExcerpts?.({prompt,turnInfo,scrollParent,origin,chapterFor,changed:excerptsChanged});
   async function jumpToExcerpt(entry) {
@@ -1067,6 +1083,7 @@
       if (!await moveTo(job, container, () => container.scrollHeight)) return;
       seeking = null;
       landed = undefined;
+      followPrompt?.();
       track();
       return;
     }
@@ -1108,6 +1125,7 @@
     const node = item.node;
     landed = scroller.scrollTop;
     select(item.index);
+    followPrompt?.(node,items[item.index+1]?.node);
     if (!reducedMotion.matches) {
       const bubble = node.querySelector('.user-message-bubble-color,.whitespace-pre-wrap') || node;
       bubble.animate([{outline:'2px solid #4285f4aa',outlineOffset:'3px'},

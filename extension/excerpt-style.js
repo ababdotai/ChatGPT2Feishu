@@ -42,8 +42,12 @@
     edit.style.setProperty('--accent',line === 'highlight' ? colors[color] : 'var(--refined-chatgpt-ink-'+color+')');
     sample(edit,line);
     if (line === 'highlight') text.style.backgroundColor = 'var(--refined-chatgpt-fill-'+color+')';
-    else text.style.textDecoration = (line === 'strike' ? 'line-through' : line === 'wavy' ? 'underline wavy' : 'underline') +
-      ' var(--refined-chatgpt-ink-'+color+') 1.5px';
+    else {
+      const pen = line === 'strike' ? 'line-through' : line === 'wavy' ? 'underline wavy' : 'underline';
+      const width = line === 'wavy' ? 'var(--refined-chatgpt-wavy-thickness)' : '1.5px';
+      text.style.textDecoration = pen + ' var(--refined-chatgpt-ink-'+color+') ' + width;
+      if (line !== 'strike') text.style.textUnderlineOffset = 'var(--refined-chatgpt-underline-offset)';
+    }
   }
 
   const css = `

@@ -7,6 +7,7 @@ import {strict as assert} from 'node:assert';
 import {once} from 'node:events';
 import {checkTurns} from './turns.mjs';
 import {checkOutline} from './outline.mjs';
+import {checkAnswerOutline} from './answer-outline.mjs';
 import {checkCache} from './cache.mjs';
 
 const manifest = JSON.parse(readFileSync(new URL('../extension/manifest.json', import.meta.url)));
@@ -301,10 +302,11 @@ try {
   assert.equal(await evaluate('calls.length'),12);
   console.log('PASS 指针移开、滚动或公式卸载后浮层收起，悬停本身不写入');
   await checkTurns(send, manifest);
+  await checkAnswerOutline(send, evaluate, simulateLanguage, manifest);
   await checkOutline(send, evaluate, simulateLanguage);
   await checkCache(send, evaluate);
   assert.deepEqual(unexpected, []);
-  console.log(`全部通过，共 ${results.length} 项页面测试，另含清单检查、点击流程、新版结构隔离环境、对话目录、本地缓存与摘记回归。`);
+  console.log(`全部通过，共 ${results.length} 项页面测试，另含清单检查、点击流程、新版结构隔离环境、回答目录、对话目录、本地缓存与摘记回归。`);
 } finally {
   if (browser.pid && browser.exitCode === null) {
     const closed = once(browser, 'exit');

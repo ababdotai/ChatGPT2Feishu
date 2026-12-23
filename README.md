@@ -2,21 +2,24 @@
   <img src="docs/brand/logo.svg" width="88" height="88" alt="">
 </p>
 <h1 align="center">Refined ChatGPT</h1>
-<p align="center"><strong>Good answers shouldn’t get lost in long chats.</strong></p>
+<p align="center"><strong>Good answers shouldn’t get lost in long chats.</strong><br>
+  Find a prompt, jump to a section and mark what matters. Copy a passage or a full reply to Markdown or Feishu.</p>
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>　
-  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.4.3/Refined-ChatGPT-v0.4.3.zip">Download for Chrome v0.4.3</a> ·
+  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.0/Refined-ChatGPT-v0.5.0.zip">Download for Chrome v0.5.0</a> ·
   <a href="#installation">Installation</a> ·
   <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/latest">Release notes</a>
 </p>
 
-<img src="docs/screenshots/outline-en.png" width="100%" alt="The chat outline is on turn three of eight. The reply shows a table, highlighted text and buttons for Markdown and Feishu.">
+<img src="docs/screenshots/answer-outline-en.png" width="100%" alt="The answer outline points to “1.25 or 1.78 seconds?” on the left. The reply shows a chart, three marked passages and copy buttons. Five excerpts are grouped by prompt on the right.">
 
-*Screenshots show the Chrome extension running on a local sample conversation.*
+*Captured in Chrome with the extension running on a local recreation of ChatGPT and a sample chat.*
 
-## Find the question you asked earlier
+## Find a prompt, then jump to a section
 
-Eight turns into a chat, you want to revisit why the median was a better fit. Hover over the list icon or turn counter on the right, search for **median**, and click the matching prompt. The outline shows the chat title and your current turn. Use the arrows to move one prompt at a time.
+Eight turns in, you want to revisit why the median was a better fit. Hover over the list icon or turn counter on the right to open the [chat outline](docs/screenshots/outline-en.png). Search for **median** and click the third prompt, or use the arrows to move one turn at a time.
+
+The **answer outline** on the left follows the current reply. Click **1.25 or 1.78 seconds?** to jump straight to the conclusion. The outline highlights each section as you scroll, collapses to an icon when space is tight and hides for replies without headings.
 
 - **Compare answers.** Pin the outline and drag its left edge to resize it. Double-click the edge to reset it. When space is tight, hover over the icons at the bottom to see their labels.
 - **Pick up where you left off.** The outline keeps prompts as they load. When you refresh or return to a chat, it restores the local list and merges newly loaded prompts.
@@ -72,11 +75,11 @@ The local demo shows what the extension copies. Feishu may format it differently
 
 ## Installation
 
-1. Download [Refined-ChatGPT-v0.4.3.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.4.3/Refined-ChatGPT-v0.4.3.zip) and extract it.
+1. Download [Refined-ChatGPT-v0.5.0.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.0/Refined-ChatGPT-v0.5.0.zip) and extract it.
 2. Open `chrome://extensions`, turn on **Developer mode**, select **Load unpacked**, and choose the folder containing `manifest.json`.
 3. Refresh ChatGPT and open a conversation. Controls follow Chrome’s interface language, using Simplified Chinese for Chinese locales and English otherwise. Light and dark themes are supported.
 
-**Try it offline.** Extract the [source ZIP](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.4.3.zip) and open [tests/outline.html](tests/outline.html) in Chrome for navigation and highlighting, or [tests/index.html](tests/index.html) to preview copied content. The demo leaves your system clipboard untouched.
+**Try it offline.** Extract the [source ZIP](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.5.0.zip) and open [tests/outline.html](tests/outline.html) in Chrome for navigation and highlighting, or [tests/index.html](tests/index.html) to preview copied content. The demo leaves your system clipboard untouched.
 
 ## Privacy and local data
 

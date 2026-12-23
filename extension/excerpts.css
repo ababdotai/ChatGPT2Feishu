@@ -1,5 +1,9 @@
 /* 正文和目录共用颜色。Custom Highlight 只改变绘制效果，保留原始文本节点。 */
 :root {
+  /* 与字号一起缩放，给 g、p、y 等字母的下伸笔画留白。 */
+  --refined-chatgpt-underline-offset: .35em;
+  /* 波幅随线宽增大，小字号时为下一行留出空间。 */
+  --refined-chatgpt-wavy-thickness: min(.08em, 1.5px);
   --refined-chatgpt-ink-pink: #e65875;
   --refined-chatgpt-fill-pink: rgba(255, 117, 143, .28);
   --refined-chatgpt-ink-purple: #9770eb;
@@ -12,32 +16,45 @@
   --refined-chatgpt-fill-yellow: rgba(255, 200, 82, .36);
 }
 
+::highlight(refined-chatgpt-excerpt-wavy-pink),
+::highlight(refined-chatgpt-excerpt-underline-pink),
+::highlight(refined-chatgpt-excerpt-wavy-purple),
+::highlight(refined-chatgpt-excerpt-underline-purple),
+::highlight(refined-chatgpt-excerpt-wavy-blue),
+::highlight(refined-chatgpt-excerpt-underline-blue),
+::highlight(refined-chatgpt-excerpt-wavy-green),
+::highlight(refined-chatgpt-excerpt-underline-green),
+::highlight(refined-chatgpt-excerpt-wavy-yellow),
+::highlight(refined-chatgpt-excerpt-underline-yellow) {
+  text-underline-offset: var(--refined-chatgpt-underline-offset);
+}
+
 ::highlight(refined-chatgpt-excerpt-highlight-pink) { background-color: var(--refined-chatgpt-fill-pink); }
 ::highlight(refined-chatgpt-excerpt-underline-pink) { text-decoration: underline var(--refined-chatgpt-ink-pink) 1.5px; }
-::highlight(refined-chatgpt-excerpt-wavy-pink) { text-decoration: underline wavy var(--refined-chatgpt-ink-pink) 1.5px; }
+::highlight(refined-chatgpt-excerpt-wavy-pink) { text-decoration: underline wavy var(--refined-chatgpt-ink-pink) var(--refined-chatgpt-wavy-thickness); }
 ::highlight(refined-chatgpt-excerpt-strike-pink) { text-decoration: line-through var(--refined-chatgpt-ink-pink) 1.5px; }
 ::highlight(refined-chatgpt-excerpt-jump-pink) { background-color: color-mix(in srgb, var(--refined-chatgpt-ink-pink) 46%, transparent); }
 
 ::highlight(refined-chatgpt-excerpt-highlight-purple) { background-color: var(--refined-chatgpt-fill-purple); }
 ::highlight(refined-chatgpt-excerpt-underline-purple) { text-decoration: underline var(--refined-chatgpt-ink-purple) 1.5px; }
-::highlight(refined-chatgpt-excerpt-wavy-purple) { text-decoration: underline wavy var(--refined-chatgpt-ink-purple) 1.5px; }
+::highlight(refined-chatgpt-excerpt-wavy-purple) { text-decoration: underline wavy var(--refined-chatgpt-ink-purple) var(--refined-chatgpt-wavy-thickness); }
 ::highlight(refined-chatgpt-excerpt-strike-purple) { text-decoration: line-through var(--refined-chatgpt-ink-purple) 1.5px; }
 ::highlight(refined-chatgpt-excerpt-jump-purple) { background-color: color-mix(in srgb, var(--refined-chatgpt-ink-purple) 46%, transparent); }
 
 ::highlight(refined-chatgpt-excerpt-highlight-blue) { background-color: var(--refined-chatgpt-fill-blue); }
 ::highlight(refined-chatgpt-excerpt-underline-blue) { text-decoration: underline var(--refined-chatgpt-ink-blue) 1.5px; }
-::highlight(refined-chatgpt-excerpt-wavy-blue) { text-decoration: underline wavy var(--refined-chatgpt-ink-blue) 1.5px; }
+::highlight(refined-chatgpt-excerpt-wavy-blue) { text-decoration: underline wavy var(--refined-chatgpt-ink-blue) var(--refined-chatgpt-wavy-thickness); }
 ::highlight(refined-chatgpt-excerpt-strike-blue) { text-decoration: line-through var(--refined-chatgpt-ink-blue) 1.5px; }
 ::highlight(refined-chatgpt-excerpt-jump-blue) { background-color: color-mix(in srgb, var(--refined-chatgpt-ink-blue) 46%, transparent); }
 
 ::highlight(refined-chatgpt-excerpt-highlight-green) { background-color: var(--refined-chatgpt-fill-green); }
 ::highlight(refined-chatgpt-excerpt-underline-green) { text-decoration: underline var(--refined-chatgpt-ink-green) 1.5px; }
-::highlight(refined-chatgpt-excerpt-wavy-green) { text-decoration: underline wavy var(--refined-chatgpt-ink-green) 1.5px; }
+::highlight(refined-chatgpt-excerpt-wavy-green) { text-decoration: underline wavy var(--refined-chatgpt-ink-green) var(--refined-chatgpt-wavy-thickness); }
 ::highlight(refined-chatgpt-excerpt-strike-green) { text-decoration: line-through var(--refined-chatgpt-ink-green) 1.5px; }
 ::highlight(refined-chatgpt-excerpt-jump-green) { background-color: color-mix(in srgb, var(--refined-chatgpt-ink-green) 46%, transparent); }
 
 ::highlight(refined-chatgpt-excerpt-highlight-yellow) { background-color: var(--refined-chatgpt-fill-yellow); }
 ::highlight(refined-chatgpt-excerpt-underline-yellow) { text-decoration: underline var(--refined-chatgpt-ink-yellow) 1.5px; }
-::highlight(refined-chatgpt-excerpt-wavy-yellow) { text-decoration: underline wavy var(--refined-chatgpt-ink-yellow) 1.5px; }
+::highlight(refined-chatgpt-excerpt-wavy-yellow) { text-decoration: underline wavy var(--refined-chatgpt-ink-yellow) var(--refined-chatgpt-wavy-thickness); }
 ::highlight(refined-chatgpt-excerpt-strike-yellow) { text-decoration: line-through var(--refined-chatgpt-ink-yellow) 1.5px; }
 ::highlight(refined-chatgpt-excerpt-jump-yellow) { background-color: color-mix(in srgb, var(--refined-chatgpt-ink-yellow) 46%, transparent); }
