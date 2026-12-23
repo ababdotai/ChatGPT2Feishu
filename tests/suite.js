@@ -283,6 +283,136 @@ async function runChecks() {
     const out = await api.convert(fixture,md);
     assert(out.text.includes('### 标题') && out.text.includes('| 项 | 值 |\n| --- | --- |\n| n | 1 |'));
   });
+  test('富文本表格按内容分配列宽，在不同容器内适配，Markdown 与纯文本保持原样', async () => {
+    const name = '多个团队跨项目协作时的权限范围';
+    put('<table style="width:110px;color:red"><caption>对比</caption><colgroup><col width="12"></colgroup>' +
+      '<thead><tr><th>能力</th><th>选项 A</th><th>选项 B</th></tr></thead>' +
+      '<tbody><tr><td width="25"><strong>'+name+'</strong></td><td>支持</td><td>可选</td></tr></tbody></table>');
+    const original = fixture.innerHTML;
+    const fallback = '对比\n能力\t选项 A\t选项 B\n'+name+'\t支持\t可选';
+    for (const mode of ['editable','visual']) {
+      const out = await api.convert(fixture,{mode});
+      eq(out.text,fallback);
+      let html;
+      const format = await api.write(out,{write:async ([clip]) => {
+        html = await (await clip.getType('text/html')).text();
+        eq(await (await clip.getType('text/plain')).text(),fallback);
+      }});
+      eq(format,'rich');
+      const box = document.createElement('div');
+      box.innerHTML = html;
+      const table = box.querySelector('table');
+      const widths = Array.from(table.querySelectorAll('colgroup > col'),c=>Number(c.width));
+      const span = table.rows[0].cells[0].colSpan;
+      assert(span>1);
+      eq(widths.length,span+2);
+      assert(Number(table.width) >= 760 && Number(table.width) <= 900);
+      eq(widths.reduce((a,b)=>a+b,0),Number(table.width));
+      const logical = [widths.slice(0,span).reduce((a,b)=>a+b,0),...widths.slice(span)];
+      assert(logical[0]>logical[1] && logical[0]>logical[2] && Math.min(...logical)>=100);
+      assert(table.caption && table.caption.nextElementSibling.localName==='colgroup');
+      eq(table.rows.length,2);
+      for (const row of table.rows) {
+        eq(row.cells.length,3);
+        for (const [i,c] of [...row.cells].entries()) eq(Number(c.width),logical[i]);
+      }
+      assert(table.querySelector('td strong').textContent===name && !/color:red|110px/.test(html));
+      fixture.after(box);
+      try {
+        box.style.cssText='position:absolute;left:-4000px;font:14px system-ui';
+        for (const width of [900,420]) {
+          box.style.width=width+'px';
+          assert(Math.abs(table.getBoundingClientRect().width-width)<2,'表格未适配容器 '+width);
+          assert(table.rows[1].cells[0].offsetWidth>table.rows[1].cells[1].offsetWidth);
+        }
+      } finally { box.remove(); }
+    }
+    eq((await api.convert(fixture,{mode:'plain'})).text,fallback);
+    eq((await api.convert(fixture,md)).text,'对比\n| 能力 | 选项 A | 选项 B |\n| --- | --- | --- |\n| **'+name+'** | 支持 | 可选 |');
+    eq(fixture.innerHTML,original);
+  });
+  test('忽略全部 HTML 宽度的等宽网格仍可展示长问题，按原列复制时保留数据列', async () => {
+    const text = 'Does external communication require confirmation?';
+    put('<table><thead><tr><th>Question</th><th>类型</th><th>示例输出</th></tr></thead>' +
+      '<tbody><tr><td>'+text+'</td><td>Bool</td><td>0.99</td></tr>' +
+      '<tr><td>Is search_files likely to be needed?</td><td>Choice</td><td>Recruitment</td></tr></tbody></table>');
+    const box = document.createElement('div');
+    box.style.cssText = 'position:absolute;left:-4000px';
+    fixture.after(box);
+    try {
+      for (const mode of ['editable','visual']) {
+        const wide = await api.convert(fixture,{mode});
+        const original = await api.convert(fixture,{mode,fitTables:false});
+        eq(wide.text,original.text);
+        assert(wide.expandedTables && !original.expandedTables);
+        assert(!original.html.includes('colspan='));
+        box.innerHTML = wide.html;
+        const table = box.querySelector('table');
+        const span = table.rows[0].cells[0].colSpan;
+        assert(span>=3 && span<=4);
+        eq(table.querySelectorAll('col').length,span+2);
+        table.querySelector('colgroup').remove();
+        for (const el of box.querySelectorAll('[style],[width]')) {
+          el.removeAttribute('style');
+          el.removeAttribute('width');
+        }
+        table.style.cssText = 'table-layout:fixed;border-collapse:collapse;width:'+(span+2)*115+'px';
+        for (const row of table.rows) {
+          eq([...row.cells].map(c=>c.colSpan).join(','),span+',1,1');
+          for (const cell of row.cells) cell.style.cssText = 'font:14px/20px system-ui;padding:0 5px;overflow-wrap:anywhere';
+        }
+        const question = table.rows[1].cells[0];
+        eq(question.textContent,text);
+        assert(question.offsetWidth>=345 && question.scrollHeight<=21 && question.scrollWidth<=question.clientWidth);
+        eq(table.rows[2].cells[2].textContent,'Recruitment');
+      }
+    } finally { box.remove(); }
+  });
+  test('限制多列长文本的总跨度，短表、非规则表和局部选区不额外合并', async () => {
+    const long = '重复文本'.repeat(100);
+    const row = '<tr>'+('<td>'+long+'</td>').repeat(5)+'</tr>';
+    put('<table>'+row+row+'</table><table><tr><td>甲</td><td>乙</td></tr></table>'+
+      '<table><tr><td>'+long+'</td><td>乙</td></tr><tr><td>丙</td></tr></table>');
+    const box = document.createElement('div');
+    box.innerHTML = (await api.convert(fixture)).html;
+    const [wide,short,uneven] = box.querySelectorAll('table');
+    eq(wide.querySelectorAll('col').length,8);
+    eq(wide.rows[1].cells.length,5);
+    assert(!short.querySelector('[colspan]') && !uneven.querySelector('[colspan]'));
+    const cells = fixture.querySelector('tr').cells;
+    const sel = range(cells[0].firstChild,0,cells[1].firstChild,2);
+    const out = await api.convert(fixture,{range:sel});
+    assert(!out.expandedTables && !out.html.includes('colspan='));
+    eq(out.text,long+'\t重复');
+  });
+  test('各表独立计算，合并和空白单元格不移位，选区宽度不受未选内容影响', async () => {
+    put('<table><tbody><tr><td rowspan="2">A</td><td colspan="2">B</td></tr>' +
+      '<tr><td></td><td>较长的项目说明文字和处理建议</td></tr></tbody></table>' +
+      '<table><tbody><tr><td>甲</td><td>乙</td><td>不要复制这个单元格的内容</td></tr></tbody></table>');
+    const box = document.createElement('div');
+    box.innerHTML = (await api.convert(fixture)).html;
+    const [first,second]=box.querySelectorAll('table');
+    const w = Array.from(first.querySelectorAll('col'),c=>Number(c.width));
+    eq(w.length,3);
+    eq(first.rows[0].cells[0].rowSpan,2);
+    eq(first.rows[0].cells[1].colSpan,2);
+    eq(Number(first.rows[0].cells[1].width),w[1]+w[2]);
+    eq(Number(first.rows[1].cells[0].width),w[1]);
+    eq(Number(first.rows[1].cells[1].width),w[2]);
+    assert(w[2]>w[1]);
+    eq(second.rows[0].cells.length,3);
+    eq(second.querySelectorAll('col').length,2+second.rows[0].cells[2].colSpan);
+    const cells = fixture.querySelectorAll('table')[1].rows[0].cells;
+    const sel = range(cells[0].firstChild,0,cells[1].firstChild,1);
+    for (const mode of ['editable','visual']) {
+      const out = await api.convert(fixture,{mode,range:sel});
+      box.innerHTML = out.html;
+      eq(out.text,'甲\t乙');
+      eq(box.querySelectorAll('col').length,2);
+      eq(box.querySelectorAll('td').length,2);
+      assert(!out.html.includes('不要复制'));
+    }
+  });
   test('格式化 HTML 的段间空白和连续 br 正确区分', async () => {
     put('\n  <p>A<br><br>B</p>\n  <p>C</p>\n');
     eq((await api.convert(fixture)).text, 'A\n\nB\n\nC');

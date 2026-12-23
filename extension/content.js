@@ -52,6 +52,7 @@
     if (output.missingSource) notes.push(t('noSourceCount', output.missingSource));
     if (output.trial) notes.push(t('trial'));
     if (output.inlineTex) notes.push(t('inlineCount', output.inlineTex));
+    if (output.expandedTables && kind === 'rich') notes.push(t('tablesExpanded'));
     if (output.pictures && kind === 'rich') notes.push(t('images'));
     if (output.failed) notes.push(t('failedCount', output.failed));
     if (output.missingTex) notes.push(t('missingCount', output.missingTex));
@@ -188,7 +189,7 @@
       timer = setTimeout(() => status.hidePopover(), 4200);
     }
 
-    async function copy(mode, target = reply) {
+    async function copy(mode, target = reply, fitTables = true) {
       if (!reply.isConnected || !isAnswer(reply)) return;
       if (busy) return notify(t('busy'));
       busy = true;
@@ -200,7 +201,7 @@
         const range = mode === 'tex' ? null : scope(reply);
         if (menu.matches(':popover-open')) menu.hidePopover();
         const mermaid = globalThis.RefinedChatGPTMermaid;
-        output = await convert(target, {mode, range, readSource: mermaid?.read, loadPreviews: mermaid?.loadPreviews});
+        output = await convert(target, {mode, range, fitTables, readSource: mermaid?.read, loadPreviews: mermaid?.loadPreviews});
         if (!reply.isConnected || !isAnswer(reply)) throw new CopyError(t('replyChanged'));
         const kind = await write(output);
         notify(report(output, kind));
@@ -251,6 +252,9 @@
     feishu.classList.add('feishu');
     const more = button(root, t('options'), () => {
       if (menu.matches(':popover-open')) return menu.hidePopover();
+      // 展开时再检查，兼顾流式回复中稍后出现的表格。
+      if (reply.querySelector('table')) menu.append(originalColumns);
+      else originalColumns.remove();
       menu.showPopover();
       const anchor = more.getBoundingClientRect();
       const size = menu.getBoundingClientRect();
@@ -300,6 +304,12 @@
       row.append(label);
       menu.append(row);
     }
+    const originalColumns = document.createElement('div');
+    originalColumns.className = 'choice';
+    const original = button(originalColumns, t('originalColumns'), () => copy(defaultMode, reply, false));
+    const detail = document.createElement('small');
+    detail.textContent = t('originalColumnsDetail');
+    original.append(t('originalColumns'), detail);
     syncMode();
 
     const popup = document.createElement('div');

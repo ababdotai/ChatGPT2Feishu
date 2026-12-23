@@ -315,6 +315,10 @@
       const first = Array.from(el.children).filter(li => li.localName === 'li').findIndex(li => inside(li, range));
       item.start = number(el.getAttribute('start'), 1) + Math.max(first, 0);
     }
+    if (tag === 'table' && range) {
+      const cells = el.querySelectorAll('th,td');
+      item.partial = cells.length && (!inside(cells[0],range) || !inside(cells[cells.length-1],range));
+    }
     if (tag === 'td' || tag === 'th') {
       item.rowspan = number(el.getAttribute('rowspan'), 1);
       item.colspan = number(el.getAttribute('colspan'), 1);
@@ -400,7 +404,88 @@
     return result(html, text);
   }
 
-  function emit(item, mode) {
+  // 有些粘贴目标会把表格重建成等宽网格，丢弃整表和各列的宽度。
+  // 只在规则表格上分配额外的网格列。每行同一字段跨相同列数，不插入空数据。
+  function tableSpans(widths) {
+    const spans = widths.map(() => 1);
+    const gridWidth = 115; // 飞书文档内嵌电子表格的默认列宽估值，单位为 CSS 像素。
+    for (let remaining = 8 - widths.length; remaining > 0; remaining--) {
+      let best = -1, need = gridWidth;
+      for (const [i, width] of widths.entries()) {
+        if (spans[i] < 4 && width / spans[i] > need) {
+          best = i;
+          need = width / spans[i];
+        }
+      }
+      if (best < 0) break;
+      spans[best]++;
+    }
+    return spans;
+  }
+
+  // 只测量已经裁剪过的内容，不依赖 ChatGPT 当前窗口和页面缩放。
+  function tableLayout(table, tables) {
+    const widths = [], cells = [];
+    const ctx = document.createElement('canvas').getContext?.('2d');
+    const label = node => node.kind === 'br' ? '\n' : node.children
+      ? node.children.map(label).join('') : node.text || node.readable || node.tex || '';
+    let regular = tables.fit && !table.partial, columns;
+    for (const group of table.children) {
+      const rows = group.kind === 'tr' ? [group] : ['thead','tbody','tfoot'].includes(group.kind)
+        ? group.children.filter(node => node.kind === 'tr') : [];
+      const occupied = [];
+      for (const [r,row] of rows.entries()) {
+        let column = 0;
+        for (const cell of row.children) {
+          if (cell.kind !== 'th' && cell.kind !== 'td') continue;
+          while (occupied[column] > r) column++;
+          const span = Math.max(1,cell.colspan);
+          if (column + span > 256) return null;
+          if (cell.colspan !== 1 || cell.rowspan !== 1) regular = false;
+          cells.push({cell,column,span});
+          if (ctx) ctx.font = cell.kind === 'th' ? 'bold 14px system-ui' : '14px system-ui';
+          let width = 0;
+          for (const line of label(cell).split('\n')) {
+            const text = line.trim().replace(/\s+/g,' ').slice(0,128);
+            const px = ctx ? ctx.measureText(text).width : text.replace(/[^\x00-\xff]/gu,'xx').length * 7;
+            width = Math.max(width, px + 18);
+          }
+          for (let i=0; i<span; i++,column++) {
+            widths[column] = Math.max(widths[column] || 72, Math.min(460,width/span));
+            occupied[column] = r + cell.rowspan;
+          }
+        }
+        columns ??= column;
+        if (columns !== column) regular = false;
+      }
+    }
+    if (!widths.length) return null;
+    const spans = regular && columns > 1 ? tableSpans(widths) : widths.map(() => 1);
+    // 支持 HTML 列宽的编辑器仍按文字比例分配空间。各子列宽度相加等于原字段宽度。
+    const width = Math.max(864,widths.length * 96);
+    const unit = (width - widths.length * 80) / widths.reduce((a,b) => a+b,0);
+    const edges = [0], cols = [];
+    let end = 0;
+    for (const [i, weight] of widths.entries()) {
+      end += 80 + weight * unit;
+      const start = edges[i], size = Math.round(end) - start;
+      edges.push(start + size);
+      for (let j=0; j<spans[i]; j++) {
+        const px = Math.round(size*(j+1)/spans[i]) - Math.round(size*j/spans[i]);
+        cols.push(`<col width="${px}" style="width:${(px*100/width).toFixed(4)}%">`);
+      }
+    }
+    for (const {cell,column,span} of cells) {
+      cell.cellWidth = edges[column+span] - edges[column];
+      if (spans[column] > 1) {
+        cell.colspan = spans[column];
+        tables.expanded = true;
+      }
+    }
+    return {width,html:'<colgroup>'+cols.join('')+'</colgroup>'};
+  }
+
+  function emit(item, mode, tables) {
     const md = mode === 'markdown';
     const tag = item.kind;
     if (tag === 'math' || tag === 'diagram') return mediaResult(item, mode);
@@ -411,7 +496,13 @@
     if (tag === 'code') return code(item, md);
     if (tag === 'br') return result('<br>', md ? '  \n' : '\n');
     if (tag === 'hr') return result('<hr>', '---', true);
-    const children = item.children.map(child => emit(child, mode));
+    const layout = tag === 'table' && (mode === 'visual' || mode === 'editable') && tableLayout(item,tables);
+    const children = item.children.map(child => emit(child, mode, tables));
+    if (layout) {
+      // caption 仍在 colgroup 前面，列信息不进入文本回退。
+      const firstGroup = item.children.findIndex(node => ['thead','tbody','tfoot','tr'].includes(node.kind));
+      children[firstGroup].html = layout.html + children[firstGroup].html;
+    }
     if (tag === 'ul' || tag === 'ol') {
       const rows = children.filter(row => row.text.trim());
       const start = tag === 'ol' && item.start !== 1 ? ` start="${item.start}"` : '';
@@ -440,6 +531,8 @@
     }
     if (!blocks.has(tag)) return body;
     let attrs = '';
+    if (layout) attrs = ` width="${layout.width}" style="width:100%;table-layout:fixed;overflow-wrap:anywhere"`;
+    if (item.cellWidth) attrs = ` width="${item.cellWidth}" style="width:${item.cellWidth}px"`;
     for (const key of ['rowspan', 'colspan']) {
       if (item[key] > 1) attrs += ` ${key}="${item[key]}"`;
     }
@@ -479,7 +572,7 @@
     await Promise.all([next(), next(), next()]);
   }
 
-  async function convert(reply, {range = null, mode = 'visual', raster = globalThis.RefinedChatGPTRaster, readSource, loadPreviews} = {}) {
+  async function convert(reply, {range = null, mode = 'visual', fitTables = true, raster = globalThis.RefinedChatGPTRaster, readSource, loadPreviews} = {}) {
     if (range && (range.collapsed || !reply.contains(range.commonAncestorContainer))) {
       throw new CopyError(t('select'));
     }
@@ -526,7 +619,8 @@
         }
       }
     }
-    const output = emit(tree, mode);
+    const tables = {fit:fitTables};
+    const output = emit(tree, mode, tables);
     if (!output.text.trim()) throw new CopyError(t('empty'));
     const missingSource = charts.filter(item => !item.source).length;
     const failed = targets.filter(item => !item.image && !(mode === 'editable' && item.source)).length;
@@ -534,7 +628,7 @@
     if (mode === 'markdown' || mode === 'plain') return info;
     const single = media.length === 1 && output.text.trim() === mediaResult(media[0], mode).text.trim();
     return {
-      ...info, html: output.html,
+      ...info, html: output.html, expandedTables: !!tables.expanded,
       png: single ? media[0].image?.src : undefined,
       pictures: media.filter(item => item.image).length,
       missingTex: formulas.filter(item => !item.tex).length,

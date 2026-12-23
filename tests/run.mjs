@@ -306,6 +306,19 @@ try {
   assert.equal(await sourceOpen(),false);
   assert.equal(await evaluate('calls.length'),12);
   console.log('PASS 指针移开、滚动或公式卸载后浮层收起，悬停本身不写入');
+  await evaluate(`first.innerHTML='<table><tr><th>问题</th><th>类型</th></tr>' +
+    '<tr><td>Does external communication require confirmation?</td><td>Bool</td></tr></table>'; frames(3)`);
+  await click('.feishu');
+  await evaluate('waitForCall(13)');
+  assert.ok(await evaluate('calls[12].html.includes("colspan=")'));
+  await click('.options');
+  await click('[aria-label="按原列复制"]');
+  await evaluate('waitForCall(14)');
+  assert.ok(await evaluate('!calls[13].html.includes("colspan=") && calls[13].text === calls[12].text'));
+  await click('.feishu');
+  await evaluate('waitForCall(15)');
+  assert.equal(await evaluate('calls[14].html'),await evaluate('calls[12].html'));
+  console.log('PASS 飞书长文本自动加宽，按原列复制只影响本次，数据不变');
   await checkTurns(send, manifest);
   await checkAnswerOutline(send, evaluate, simulateLanguage, manifest);
   await checkOutline(send, evaluate, simulateLanguage);
