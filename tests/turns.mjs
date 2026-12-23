@@ -299,4 +299,60 @@ export async function checkTurns(send, manifest) {
   assert.equal(await isolated('RefinedChatGPTI18n.locale'),'en');
   assert.deepEqual(await isolated('preferences.saved'),[{feishuMode:'editable'}]);
   console.log('PASS 隔离环境优先使用 Chrome 界面语言，热切换后复制内容不变，不保存语言设置');
+
+  // 两张相邻的图一起进入视口。站点会连同外壳一起换成预览，且图高不等于占位高度。
+  await evalJS(`
+    pending.style.cssText = 'height:250px;overflow-y:auto';
+    const placeholder = source => {
+      const outer = document.createElement('div');
+      const block = document.createElement('div');
+      block.dataset.markdownCopy = 'code-block';
+      block.dataset.markdownCopyText = '\`\`\`mermaid\\n' + source + '\\n\`\`\`';
+      const loader = document.createElement('div');
+      loader.dataset.loadingIndicator = '';
+      loader.style.height = '70px';
+      block.append(loader);
+      outer.append(block);
+      return outer;
+    };
+    const caption = document.createElement('p');
+    caption.textContent = 'After both charts';
+    caption.style.height = '500px';
+    const pair = [placeholder(flow), placeholder('graph LR; D-->E')];
+    prose.replaceChildren('Before', ...pair, caption);
+    pending.scrollTop = pending.scrollHeight;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry=>entry.isIntersecting)) return;
+      observer.disconnect();
+      pair.forEach((outer,i) => {
+        const chart = document.createElement('div');
+        chart.dataset.chatgptMermaidPreview = '';
+        const ready = document.createElement('div');
+        ready.dataset.mermaidRenderStatus = 'ready';
+        const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+        svg.setAttribute('width', 120+i*20);
+        svg.setAttribute('height', 48);
+        const rect = document.createElementNS(svg.namespaceURI,'rect');
+        rect.setAttribute('width', 100);
+        rect.setAttribute('height', 35);
+        svg.append(rect);
+        ready.append(svg);
+        chart.append(ready);
+        outer.replaceWith(chart);
+      });
+    }, {root:pending});
+    observer.observe(pair[0]);
+  `);
+  await settle();
+  const sourceCopy = await click('rowC','Copy to Feishu',15);
+  assert.equal(sourceCopy.text,'Before\n\n' + source + '\n\ngraph LR; D-->E\n\nAfter both charts');
+  assert.equal(sourceCopy.html.split('language-mermaid').length-1,2);
+  assert.ok(await evalJS('pair.every(el=>el.isConnected)'));
+  await click('rowC','Feishu copy options',15);
+  const images = await click('rowC','Copy with images',16);
+  assert.equal(images.html.split('<img ').length-1,2);
+  assert.match(images.html,/Before.*data:image\/png.*width="120".*data:image\/png.*width="140".*After both charts/s);
+  assert.ok(images.text.includes(source) && images.text.includes('D-->E'));
+  assert.ok(await evalJS('Math.abs(pending.scrollHeight - pending.scrollTop - pending.clientHeight) <= 1'));
+  console.log('PASS 懒加载相邻图表，编辑模式直接复制两份源码，图片模式按原顺序补载两张 PNG 并恢复滚动位置');
 }

@@ -59,6 +59,8 @@ Click the **A** beside an excerpt to change its style. [Select the same passage 
 
 In the **Feishu copy menu**, click the option text to use it once or check the box to make it the default. Copying a full reply may briefly open a Mermaid diagram’s source view, then restore the preview. Feishu decides how to interpret pasted content. Native equation and diagram editing remains unverified.
 
+In long replies, **Copy with images** may briefly scroll to load Mermaid previews, then return to your reading position. Scrolling manually stops this process. If a diagram can’t be copied as an image, its source or a notice stays in its place.
+
 <details>
 <summary>Preview the copied rich text and Mermaid source</summary>
 

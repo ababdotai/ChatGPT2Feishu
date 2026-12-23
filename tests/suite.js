@@ -173,6 +173,70 @@ async function runChecks() {
     eq(bad.failed,1);
     assert(bad.text.includes('接收') && !/SECRET|data:image|feImage/.test(bad.text));
   });
+  test('懒加载 Mermaid 在原位保留源码和缩进，选区不越界，转图失败也不留空', async () => {
+    const block = '<div data-markdown-copy="code-block"><div data-loading-indicator role="status"></div></div>';
+    put('<p>图前</p>' + block + '<p>图后</p>' + block);
+    const [a,b] = fixture.querySelectorAll('[data-markdown-copy]');
+    const source = 'flowchart TD\n    A["x < y & z"] --> B';
+    a.dataset.markdownCopyText = '```mermaid\n' + source + '\n```';
+    b.dataset.markdownCopyText = '~~~Mermaid\r\ngraph LR; C-->D\r\n~~~';
+    const out = await api.convert(fixture,md);
+    eq(out.text,'图前\n\n```mermaid\n'+source+'\n```\n\n图后\n\n```mermaid\ngraph LR; C-->D\n```');
+    const range = document.createRange();
+    range.selectNode(a);
+    const selected = await api.convert(fixture,{mode:'editable',range});
+    eq(selected.text,source);
+    eq(selected.missingSource,0);
+    assert(selected.html.includes('x &lt; y &amp; z') && !selected.html.includes('C--'));
+    const fallback = await api.convert(fixture,{range,loadPreviews:async (_,blocks)=>{
+      eq(blocks.length,1);
+      eq(blocks[0],a);
+      return new Map();
+    }});
+    eq(fallback.failed,1);
+    assert(fallback.html.includes('图表未转换') && fallback.html.includes('language-mermaid'));
+    assert(fallback.text.endsWith(source));
+  });
+  test('不导入其他复制属性、混合围栏或图片数据，已渲染预览不重复', async () => {
+    put('<div data-markdown-copy="code-block">' + mermaidPreview + '</div>' +
+      '<div data-markdown-copy="code-block">普通正文</div><div data-markdown-copy="other">尾段</div>');
+    const [a,b,c] = fixture.children;
+    a.dataset.markdownCopyText = '```mermaid\ngraph LR; X-->Y\n```';
+    b.dataset.markdownCopyText = '```python\nSECRET\n```';
+    c.dataset.markdownCopyText = '```mermaid\nSECRET\n```';
+    const visual = await api.convert(fixture);
+    eq(visual.pictures,1);
+    eq(visual.missingSource,0);
+    assert(visual.text.includes('普通正文') && visual.text.includes('尾段') && !visual.text.includes('SECRET'));
+    for (const bad of ['<svg>SECRET</svg>', 'data:image/png;base64,SECRET', 'A\n```\nSECRET\n```mermaid\nB']) {
+      a.dataset.markdownCopyText = '```mermaid\n'+bad+'\n```';
+      const out = await api.convert(fixture,md);
+      eq(out.missingSource,1);
+      assert(!out.text.includes('SECRET'));
+    }
+  });
+  test('补载时用户滚动则让出位置，不误用加载图标或相邻图表', async () => {
+    put('<div style="height:100px;overflow:auto"><section data-markdown-text-style>' +
+      '<div data-markdown-copy="code-block" style="height:90px"><div data-loading-indicator aria-label="正在加载 Mermaid 图表">' +
+      '<svg width="40" height="40"><circle cx="20" cy="20" r="10"/></svg></div></div>' +
+      '<p style="height:500px">说明</p>' + mermaidPreview + '</section></div>');
+    const scroller = fixture.firstChild;
+    const reply = scroller.firstChild;
+    const block = reply.firstChild;
+    const range = document.createRange();
+    range.selectNode(block);
+    scroller.scrollTop = scroller.scrollHeight;
+    const copy = api.convert(reply,{range,loadPreviews:RefinedChatGPTMermaid.loadPreviews});
+    assert(scroller.scrollTop < 100);
+    window.dispatchEvent(new WheelEvent('wheel'));
+    scroller.scrollTop = 135;
+    const out = await copy;
+    eq(scroller.scrollTop,135);
+    eq(out.failed,1);
+    eq(out.missingSource,1);
+    eq(out.pictures,0);
+    assert(out.text.includes('未取得 Mermaid 源码') && !out.text.includes('说明'));
+  });
   test('已打开的原生 Mermaid 代码视图保留逐行源码，忽略工具栏、语言名及其他菜单', async () => {
     put('<div data-code-block data-language="mermaid"><div>Mermaid<button>复制代码</button><button>预览</button></div><div data-code-block-source><code data-language="mermaid"><span>flowchart TD</span>\n  A --&gt; B\n  B --&gt; C</code></div></div>');
     const before = fixture.innerHTML;

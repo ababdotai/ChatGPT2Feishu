@@ -5,6 +5,7 @@
   const mathSelector = '.katex-display,.katex,.katex-mathml,mjx-container,math,[data-tex],[data-latex],[data-math]';
   const mermaidSelector = '.mermaid,[data-mermaid-source],[data-type="mermaid"],[data-chatgpt-mermaid-preview],[data-mermaid-render-status]';
   const chartSelector = mermaidSelector + ',[data-diagram-source],[data-type="diagram"]';
+  const maxImages = 40;
   const blocks = new Set('p div section article figure figcaption h1 h2 h3 h4 h5 h6 blockquote ul ol li table caption thead tbody tfoot tr th td'.split(' '));
   const inline = new Set('strong b em i s del u sub sup'.split(' '));
   const escape = value => value.replace(/[&<>"']/g, char => ({
@@ -157,6 +158,18 @@
     return value;
   }
 
+  // 视口外的 Mermaid 只有占位块。只解开本块完整的一对围栏，不把普通代码、混合正文当图表。
+  function pendingMermaid(el) {
+    if (!el.matches('[data-markdown-copy="code-block"]')) return null;
+    const raw = el.getAttribute('data-markdown-copy-text')?.trim() || '';
+    const match = raw.match(/^(`{3,}|~{3,})[ \t]*mermaid[ \t]*\r?\n([\s\S]*?)\r?\n\1$/i);
+    const loader = el.querySelector('[data-loading-indicator][aria-label*="Mermaid" i]');
+    if ((!match && !loader) || el.querySelector('.cm-content,[data-code-block-source],pre code')) return null;
+    const source = match && !/^[ \t]*(?:`{3,}|~{3,})/m.test(match[2]) ? chartSource(match[2]) : '';
+    const node = loader ? null : chartVisual(el);
+    return {kind:'diagram', mermaid:true, panel:el, source, node, pending:!node};
+  }
+
   function diagramInfo(el, node) {
     const code = el.querySelector('code.language-mermaid,code.lang-mermaid,[data-code-block-source] code[data-language="mermaid" i]');
     const mermaid = !!code || el.matches(mermaidSelector) || !!node?.matches('svg[id*="mermaid"],svg[aria-roledescription^="flowchart"]');
@@ -222,6 +235,11 @@
         const source = el.querySelector('[data-code-block-source] code[data-language="mermaid" i],pre code');
         return mermaidCode(el, source, range, media);
       }
+    }
+    const pending = pendingMermaid(el);
+    if (pending) {
+      media.push(pending);
+      return pending;
     }
     if (el.matches('.mermaid') && !el.matches('svg,canvas,img,[data-mermaid-source],[data-source]') &&
         !el.querySelector('svg,canvas,img,[data-mermaid-source]')) return mermaidCode(el, el, range, media);
@@ -408,7 +426,7 @@
     let cursor = 0, remaining = 12000000;
     const deadline = performance.now() + 3000;
     async function next() {
-      while (cursor < Math.min(media.length, 40) && remaining > 0 && performance.now() < deadline) {
+      while (cursor < Math.min(media.length, maxImages) && remaining > 0 && performance.now() < deadline) {
         const item = media[cursor++];
         if (!item.node) continue;
         try {
@@ -424,7 +442,7 @@
     await Promise.all([next(), next(), next()]);
   }
 
-  async function convert(reply, {range = null, mode = 'visual', raster = globalThis.RefinedChatGPTRaster, readSource} = {}) {
+  async function convert(reply, {range = null, mode = 'visual', raster = globalThis.RefinedChatGPTRaster, readSource, loadPreviews} = {}) {
     if (range && (range.collapsed || !reply.contains(range.commonAncestorContainer))) {
       throw new CopyError(t('select'));
     }
@@ -444,6 +462,17 @@
       return item.display && (mode === 'visual' || !item.tex);
     });
     const deadline = performance.now() + 2600;
+    if (loadPreviews && targets.length) {
+      const pending = targets.slice(0, maxImages).filter(item => item.pending);
+      if (pending.length) {
+        try {
+          const previews = await loadPreviews(reply, pending.map(item => item.panel));
+          for (const item of pending) item.node = previews.get(item.panel);
+        } catch {
+          // 页面未能挂载预览，仍按原位置输出已有源码或缺失提示。
+        }
+      }
+    }
     if (targets.length) await render(targets, raster);
     let restoreFailed = false;
     if (readSource && !range && (mode === 'markdown' || mode === 'editable')) {

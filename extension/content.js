@@ -198,7 +198,8 @@
         }
         const range = mode === 'tex' ? null : scope(reply);
         if (menu.matches(':popover-open')) menu.hidePopover();
-        output = await convert(target, {mode, range, readSource: globalThis.RefinedChatGPTMermaid?.read});
+        const mermaid = globalThis.RefinedChatGPTMermaid;
+        output = await convert(target, {mode, range, readSource: mermaid?.read, loadPreviews: mermaid?.loadPreviews});
         if (!reply.isConnected || !isAnswer(reply)) throw new CopyError(t('replyChanged'));
         const kind = await write(output);
         notify(report(output, kind));
