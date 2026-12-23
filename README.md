@@ -6,7 +6,7 @@
   Find a prompt, jump to a section and mark what matters. Copy a passage or a full reply to Markdown or Feishu.</p>
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>　
-  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.1/Refined-ChatGPT-v0.5.1.zip">Download for Chrome v0.5.1</a> ·
+  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.6.0/Refined-ChatGPT-v0.6.0.zip">Download for Chrome v0.6.0</a> ·
   <a href="#installation">Installation</a> ·
   <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/latest">Release notes</a>
 </p>
@@ -19,7 +19,16 @@
 
 Eight turns in, you want to revisit why the median was a better fit. Hover over the list icon or turn counter on the right to open the [chat outline](docs/screenshots/outline-en.png). Search for **median** and click the third prompt, or use the arrows to move one turn at a time.
 
-The **answer outline** on the left follows the current reply. Click **1.25 or 1.78 seconds?** to jump straight to the conclusion. The outline highlights each section as you scroll, collapses to an icon when space is tight and hides for replies without headings.
+The **answer outline** on the left follows the current reply. Click **1.25 or 1.78 seconds?** to jump straight to the conclusion. The outline highlights each section as you scroll. When space is tight, click the outline icon to expand it. It stays open as you click in the chat or jump between sections. Click the double chevron to collapse it.
+
+**Jump back while ChatGPT is still writing.** New headings fade into the outline as they appear in the reply. You can revisit section one while ChatGPT writes section three. If the finished reply has no headings, the outline disappears.
+
+<a href="docs/screenshots/streaming-outline-en.gif">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshots/streaming-outline-en.png">
+    <img src="docs/screenshots/streaming-outline-en.gif" width="100%" alt="As ChatGPT writes a guide to page speed, eight headings appear in the left outline with nested sections and a highlight on the current one.">
+  </picture>
+</a>
 
 - **Compare answers.** Pin the outline and drag its left edge to resize it. Double-click the edge to reset it. When space is tight, hover over the icons at the bottom to see their labels.
 - **Pick up where you left off.** The outline keeps prompts as they load. When you refresh or return to a chat, it restores the local list and merges newly loaded prompts.
@@ -29,11 +38,15 @@ Choose **Fast** or **Smooth** jumps in **Outline settings**. Width and jump pref
 
 ## Highlight a passage and keep its context
 
-Select text in a prompt or reply and click **Save excerpt** beside **Ask ChatGPT** for a pale green highlight. Hover over the button to choose a highlight, underline, wavy underline or strikethrough in five colors. Choosing a style or color saves it immediately.
+Select text in a prompt or reply and click **Save excerpt** for a pale green highlight. You can save a passage while the reply is still streaming. The button appears first in ChatGPT’s selection menu or next to the selected text if the menu is absent.
+
+Hover over the button to choose a highlight, underline, wavy underline or strikethrough in five colors. Choosing a style or color saves it immediately.
 
 <img src="docs/screenshots/excerpts-en.png" width="100%" alt="The selection toolbar offers four styles and five colors. The panel groups five saved passages by prompt, retaining their colors and marks.">
 
 Hover over the **bookmark** to search by prompt or passage. Click a heading to revisit the question, or click an excerpt to jump to the exact phrase. It briefly lights up so you can find it on the page.
+
+Long excerpts show the first 60 characters followed by an ellipsis. Hover over a shortened excerpt to read the full passage in a scrollable pop-up. Click either the excerpt or the pop-up to jump to the original text. In **Outline settings → Excerpt preview**, choose a different limit or show the full text. Search checks the entire passage and shows the words around the match.
 
 Click the **A** beside an excerpt to change its style. [Select the same passage again](docs/screenshots/remove-en.png) to **Remove excerpt**. Selecting part of it or the same words elsewhere lets you save a separate excerpt.
 
@@ -75,11 +88,11 @@ The local demo shows what the extension copies. Feishu may format it differently
 
 ## Installation
 
-1. Download [Refined-ChatGPT-v0.5.1.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.1/Refined-ChatGPT-v0.5.1.zip) and extract it.
+1. Download [Refined-ChatGPT-v0.6.0.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.6.0/Refined-ChatGPT-v0.6.0.zip) and extract it.
 2. Open `chrome://extensions`, turn on **Developer mode**, select **Load unpacked**, and choose the folder containing `manifest.json`.
 3. Refresh ChatGPT and open a conversation. Controls follow Chrome’s interface language, using Simplified Chinese for Chinese locales and English otherwise. Light and dark themes are supported.
 
-**Try it offline.** Extract the [source ZIP](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.5.1.zip) and open [tests/outline.html](tests/outline.html) in Chrome for navigation and highlighting, or [tests/index.html](tests/index.html) to preview copied content. The demo leaves your system clipboard untouched.
+**Try it offline.** Extract the [source ZIP](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.6.0.zip) and open [tests/outline.html](tests/outline.html) in Chrome for navigation and highlighting, or [tests/index.html](tests/index.html) to preview copied content. The demo leaves your system clipboard untouched.
 
 ## Privacy and local data
 

@@ -81,7 +81,7 @@ export async function checkCache(send, evaluate) {
     `);
     const css = readFileSync(new URL('../extension/excerpts.css',import.meta.url),'utf8');
     await run('document.head.appendChild(document.createElement("style")).textContent='+JSON.stringify(css));
-    for (const file of ['search-input.js','i18n.js','outline-cache.js','excerpt-style.js','excerpts.js','outline.js']) {
+    for (const file of ['search-input.js','i18n.js','message-roots.js','outline-cache.js','excerpt-style.js','excerpts.js','outline.js']) {
       const code = readFileSync(new URL('../extension/'+file,import.meta.url),'utf8');
       await run('((location)=>{'+code+'\n})(route)');
     }
@@ -682,4 +682,236 @@ export async function checkCache(send, evaluate) {
   assert.equal((await storageRows()).length,2);
   assert.equal(await ui.read('$(".excerpts span").textContent'),'2');
   console.log('PASS 重载后原文偏移仍能按当前标记删除，独立菜单删除失败保留摘记，重试成功后同步更新高亮和列表');
+
+  // 预览只影响摘记列表，组合表情不拆开，搜索与定位仍使用完整选区。
+  await mount(4,true);
+  const prefix = '文'.repeat(29)+'👩‍💻';
+  const excerpt = prefix+'段'.repeat(30)+'\n\n'+'落'.repeat(550)+'结尾关键词';
+  const restorePassage = async () => {
+    await run(`
+      const passage = document.querySelector('${ref}');
+      passage.dataset.messageId = 'preview';
+      passage.textContent = ${JSON.stringify(excerpt)};
+    `);
+    await settle();
+  };
+  await restorePassage();
+  await run(`chrome.storage.local.set({'excerpts:v1:topic-a':[
+    {uid:'long',id:'preview',text:passage.textContent,answer:true,top:1440,offset:0},
+    {uid:'exact',id:'other',text:${JSON.stringify(prefix)},answer:true,top:1680,offset:0}
+  ]})`);
+  await settle();
+  ui = await outlineControls(send,settle);
+  await ui.click('.excerpts');
+  const preview = () => ui.read('$(".quote").textContent');
+  assert.equal(await preview(),prefix+'段'.repeat(30)+'…');
+  await ui.click('.settings');
+  assert.equal(await ui.read('$(".excerpt-limit").selectedOptions[0].textContent'),'60 字');
+  await ui.read('$(".excerpt-limit").focus()');
+  await send('Input.dispatchKeyEvent',{type:'char',key:'3',text:'3'});
+  await settle();
+  assert.equal(await run('state().excerptPreviewLimit'),30);
+  assert.deepEqual(await ui.read('Array.from(this.querySelectorAll(".quote"),el=>el.textContent)'),[prefix+'…',prefix]);
+  assert.equal((await storageRows())[0].text,excerpt);
+  const fullText = () => ui.read('$(".quote-full:popover-open")?.textContent');
+  await ui.move('.quote');
+  assert.equal(await fullText(),excerpt);
+  assert.ok(await ui.read('$(".quote-full").getBoundingClientRect().right < $("nav").getBoundingClientRect().left'));
+  await ui.move('.quote-full');
+  await send('Input.dispatchMouseEvent',{type:'mouseWheel',...await ui.position('.quote-full'),deltaX:0,deltaY:95});
+  await wait(250);
+  assert.ok(await ui.read('$(".quote-full")?.scrollTop > 0'));
+  await ui.move('.quote:not(.truncated)');
+  await wait(250);
+  assert.equal(await fullText(),undefined);
+  await ui.move('.quote');
+  await ui.click('.quote-full');
+  assert.equal(await fullText(),undefined);
+  assert.deepEqual(await marks('refined-chatgpt-excerpt-jump-green'),[excerpt]);
+  await mount(4,true);
+  await restorePassage();
+  ui = await outlineControls(send,settle);
+  await ui.click('.excerpts');
+  assert.equal(await preview(),prefix+'…');
+  await send('Input.insertText',{text:'关键词'});
+  await settle();
+  assert.equal(await ui.read('$(".quote mark").textContent'),'关键词');
+  assert.match(await preview(),/^…落+结尾关键词$/);
+  await send('Emulation.setDeviceMetricsOverride',{width:375,height:670,deviceScaleFactor:1,mobile:false});
+  await settle();
+  await ui.move('.quote');
+  assert.equal(await fullText(),excerpt);
+  assert.ok(await ui.read(`(() => {
+    const popup = $(".quote-full").getBoundingClientRect(), row = $(".quote").getBoundingClientRect();
+    return popup.left >= 0 && popup.right <= document.documentElement.clientWidth && popup.top >= 0 &&
+      popup.bottom <= innerHeight && (popup.bottom < row.top || popup.top > row.bottom);
+  })()`));
+  await ui.click('.quote');
+  assert.equal(await fullText(),undefined);
+  assert.deepEqual(await marks('refined-chatgpt-excerpt-jump-green'),[excerpt]);
+  await ui.click('.excerpts');
+  await run('chrome.storage.local.set({excerptPreviewLimit:0})');
+  await settle();
+  assert.equal(await preview(),excerpt);
+  assert.ok(await ui.read('!$(".quote.truncated")'));
+  console.log('PASS 摘记预览按字数省略，悬停可滚动阅读全文，窄屏避开原按钮，点击浮层与搜索结果均跳转完整原文');
+
+  await send('Emulation.setDeviceMetricsOverride',{width:1380,height:820,deviceScaleFactor:1,mobile:false});
+  await mount(4,true);
+  await run("chrome.storage.local.set({'excerpts:v1:topic-a':[]})");
+  await run(`
+    const node = (tag,text='') => Object.assign(document.createElement(tag),{textContent:text});
+    const reply = document.querySelector('${ref}');
+    reply.removeAttribute('data-message-author-role');
+    reply.dataset.turnResponse='answer';
+    const line=node('p'), first=node('span','A final paragraph with '), bold=node('strong','emphasis');
+    line.append(first,bold,'.');
+    reply.replaceChildren(line);
+    const pad=node('div'), other=node('div','Other message');
+    pad.setAttribute('aria-hidden','true');
+    other.dataset.messageAuthorRole='user';
+    reply.after(node('button'),pad,other);
+    const menu=node('div'), ask=node('button','Preguntar a ChatGPT');
+    menu.dataset.selectionPopup='';
+    ask.dataset.selectionShortcut='1';
+    menu.style.cssText='position:fixed;display:flex;left:340px;top:210px';
+    menu.append(ask);
+    const buttons=()=>[...document.querySelectorAll('${save}')];
+    const mode=()=>buttons().map(b=>b.matches(':popover-open')?'floating':b.nextElementSibling===ask?'inline':'other');
+    const select=(start,end)=>getSelection().setBaseAndExtent(start,0,end,0);
+    const clear=()=>getSelection().removeAllRanges();
+  `);
+  await settle();
+  const expectMode = async expected => {
+    await settle();
+    assert.deepEqual(await run('mode()'),expected ? [expected] : []);
+  };
+  // 宿主在自己的 rAF 内挂载菜单。只检查最终 DOM 会漏掉首帧缺少摘记的横向跳动。
+  await run(`
+    const shell=node('div'), layouts=[];
+    shell.append(menu);
+    const measure=new ResizeObserver(()=>{
+      if (menu.offsetWidth) layouts.push([mode(),menu.offsetWidth,ask.offsetLeft]);
+    });
+    measure.observe(menu);
+    function showOnRelease(hidden) {
+      shell.hidden=hidden;
+      layouts.length=0;
+      document.addEventListener('pointerup',()=>requestAnimationFrame(()=>{
+        document.body.append(shell);
+        if (hidden) requestAnimationFrame(()=>{shell.hidden=false});
+      }),{once:true});
+    }
+  `);
+  for (const drag of [false,true]) {
+    await run('showOnRelease('+drag+')');
+    if (!drag) await press(ref+' strong',2);
+    else {
+      const pos=await point(ref+' strong');
+      await send('Input.dispatchMouseEvent',{type:'mousePressed',...pos,button:'left',clickCount:1});
+      pos.x-=40;
+      await send('Input.dispatchMouseEvent',{type:'mouseMoved',...pos,button:'left',buttons:1});
+      await send('Input.dispatchMouseEvent',{type:'mouseReleased',...pos,button:'left',clickCount:1});
+    }
+    await settle();
+    await expectMode('inline');
+    const stable=await run('[mode(),menu.offsetWidth,ask.offsetLeft]');
+    assert.deepEqual(await run('layouts'),[stable]);
+    await run('clear();shell.remove()');
+    await settle();
+  }
+  await run('measure.disconnect();document.body.append(menu)');
+  console.log('PASS 双击与拖选后原生菜单首次可见即带摘记，直接挂载和隐藏后显示均无二次扩宽');
+  await press(ref+' strong',3);
+  assert.ok(await run('getSelection().toString().trim()===line.textContent'));
+  await expectMode('inline');
+  // Chrome 三击最后一段后，终点可以落到操作行之后的 aria-hidden 占位上。
+  await run('select(first.firstChild,pad)');
+  await expectMode('inline');
+  await press(save);
+  const lastLine = await run('line.textContent');
+  assert.equal((await storageRows())[0].text,lastLine);
+  assert.ok(await run('getSelection().focusNode===pad && getSelection().focusOffset===0'));
+  assert.deepEqual(await marks(),[lastLine]);
+  await run('clear()');
+  await settle();
+  await run('select(pad,first.firstChild)');
+  await expectMode('inline');
+  assert.equal(await run('buttons()[0].textContent'),'删除摘记');
+  await press(save);
+  assert.deepEqual(await marks(),[]);
+  assert.deepEqual(await storageRows(),[]);
+  await run('select(first.firstChild,other.firstChild)');
+  await expectMode('inline');
+  await run('getSelection().extend(other.firstChild,1)');
+  await wait(200);
+  await expectMode(null);
+  console.log('PASS 三击末段、正反向跨占位选区与外语单按钮菜单，保存、重选和删除精准，真实跨消息仍拒绝');
+
+  await run('menu.remove(); getSelection().selectAllChildren(line)');
+  await wait(200);
+  await expectMode('floating');
+  await run('const original=buttons()[0], before=original.getBoundingClientRect().top; main.scrollTop-=32');
+  await expectMode('floating');
+  assert.ok(await run('Math.abs(original.getBoundingClientRect().top-before-32)<1'));
+  await run('layouts.length=0;measure.observe(menu);requestAnimationFrame(()=>document.body.append(menu))');
+  await expectMode('inline');
+  assert.deepEqual(await run('layouts.map(item=>item[0])'),[['inline']]);
+  await run('measure.disconnect()');
+  await send('Emulation.setDeviceMetricsOverride',{width:1160,height:765,deviceScaleFactor:1,mobile:false});
+  await run('other.dispatchEvent(new Event("scroll")); main.scrollTop+=16');
+  await expectMode('inline');
+  await run('menu.hidden=true; menu.style.display="none"');
+  await expectMode('floating');
+  await run('menu.hidden=false; menu.style.display="flex"');
+  await expectMode('inline');
+  await run('menu.remove()');
+  await expectMode('floating');
+  assert.ok(await run('buttons()[0]===original'));
+  await run('main.scrollTop=0');
+  await expectMode(null);
+  await run('main.scrollTop=main.scrollHeight');
+  await expectMode('floating');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});
+  await run('main.scrollTop-=15;document.body.append(menu)');
+  await expectMode(null);
+  console.log('PASS 滚动和缩放后保留摘记，独立和原生菜单复用一个按钮，离屏隐藏、回屏恢复、Esc 后不重开');
+
+  await run(`
+    clear();
+    menu.remove();
+    reply.removeAttribute('data-turn-response');
+    reply.dataset.markdownAnimated='';
+    reply.style.display='contents';
+    getSelection().selectAllChildren(line);
+  `);
+  await wait(200);
+  await expectMode('floating');
+  await press(save);
+  assert.deepEqual(await marks(),[lastLine]);
+  await run(`
+    clear();
+    const final=node('div',line.textContent);
+    final.setAttribute('data-final-response','');
+    const hiddenText=node('div',line.textContent);
+    hiddenText.dataset.turnResponse='reasoning';
+    final.prepend(hiddenText);
+    reply.replaceWith(final);
+  `);
+  await settle();
+  assert.deepEqual(await marks(),[lastLine]);
+  assert.ok(await run("Array.from(CSS.highlights.get('refined-chatgpt-excerpt-highlight-green'))[0].startContainer===final.lastChild"));
+  await run('const selectFinal=()=>getSelection().setBaseAndExtent(final.lastChild,0,final.lastChild,final.lastChild.length);selectFinal()');
+  await wait(200);
+  await expectMode('floating');
+  assert.equal(await run('buttons()[0].textContent'),'删除摘记');
+  for (const attr of ['reasoning','analysis','tool']) {
+    await run(`hiddenText.dataset.turnResponse='${attr}'; getSelection().selectAllChildren(hiddenText)`);
+    await wait(170);
+    await expectMode(null);
+  }
+  await run('final.contentEditable="true";selectFinal()');
+  await wait(170);
+  await expectMode(null);
+  console.log('PASS 生成与最终正文均可摘记，高亮避开同文思考区，工具、分析及编辑框不提供摘记');
 }

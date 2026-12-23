@@ -6,7 +6,7 @@
   左侧跳章节，右侧找提问和摘记。选中一段或整条回答，复制到 Markdown 或飞书。</p>
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>　
-  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.1/Refined-ChatGPT-v0.5.1.zip">下载 Chrome 扩展 v0.5.1</a> ·
+  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.6.0/Refined-ChatGPT-v0.6.0.zip">下载 Chrome 扩展 v0.6.0</a> ·
   <a href="#安装">安装</a> ·
   <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/latest">更新说明</a>
 </p>
@@ -19,7 +19,16 @@
 
 聊到第八轮，还想看第三轮里为什么选中位数？悬停在[右侧提问目录](docs/screenshots/outline-zh.png)的图标或轮次数字上，搜「中位数」，点提问回到第三轮。也可以用上下箭头逐轮翻阅。
 
-**左侧回答目录**会随当前回答切换。点「1.25 秒，还是 1.78 秒？」就能直接回到结论。滚动时，目录会高亮正在读的小节。左侧空间不足时，点目录图标展开。回答没有标题时，目录自动隐藏。
+**左侧回答目录**会随当前回答切换。点「1.25 秒，还是 1.78 秒？」就能直接回到结论。滚动时，目录会高亮正在读的小节。左侧空间不足时，点目录图标展开。点正文或跳转小节时，目录会保持展开，点双箭头即可收起。
+
+**不用等回答写完。** 新标题会跟着正文在左侧逐段淡入。即使 ChatGPT 还在写第三节，你也能点回第一节。回答写完后，如果没有标题，目录会自动隐藏。
+
+<a href="docs/screenshots/streaming-outline-zh.gif">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshots/streaming-outline-zh.png">
+    <img src="docs/screenshots/streaming-outline-zh.gif" width="100%" alt="生成网页加载速度排查指南时，左侧目录同步出现八个标题，依层级缩进并高亮当前小节。">
+  </picture>
+</a>
 
 - **边读边对照**　点图钉固定目录，拖动左边缘调节宽度，双击恢复默认。空间不足时，底部只显示图标，悬停即可查看操作名称。
 - **接着上次读**　滚动时，目录会累积已经加载过的提问。刷新或切回话题时，先显示本机缓存，再合并新内容。
@@ -29,11 +38,15 @@
 
 ## 在原文划线，按提问回看
 
-在一条提问或回答里选中文字，点「询问 ChatGPT」左侧的 **摘记**，原文就会保留浅绿色高亮。悬停在「摘记」上，可以选择高亮、下划线、波浪线或删除线，搭配五种颜色。点选即保存。
+在一条提问或回答里选中文字，点 **摘记**，原文就会保留浅绿色高亮。回答还在生成时也可以摘记。按钮排在 ChatGPT 选区菜单的最前面，菜单没出现时就单独显示在选区旁。
+
+悬停在「摘记」上，可以选择高亮、下划线、波浪线或删除线，搭配五种颜色。点选即保存。
 
 <img src="docs/screenshots/excerpts-zh.png" width="100%" alt="选中文字后展开四种笔型和五种颜色，右侧将五条摘记按所属提问分组，并保留原文样式。">
 
 悬停在右侧的**书签**上，可以搜提问，也可以直接搜划过的句子。点组标题回到那一轮，点摘记跳到原文，目标片段会短暂亮起。
+
+长摘记默认预览 60 字，超出部分显示「…」。悬停在省略的摘记上可滚动阅读全文，点击摘记或浮层即可跳到原文。在**目录设置 → 摘记预览**中可以调整字数或选择全文。搜索会查找整段原文，并显示命中位置附近的内容。
 
 点摘记左侧的 **A** 可以换色或改笔型。[再次完整选中同一处原文](docs/screenshots/remove-zh.png)，菜单就会显示「删除摘记」。只选其中几个字，或在另一处选到相同文字，仍可单独保存。
 
@@ -75,11 +88,11 @@
 
 ## 安装
 
-1. 下载 [Refined-ChatGPT-v0.5.1.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.5.1/Refined-ChatGPT-v0.5.1.zip) 并解压。
+1. 下载 [Refined-ChatGPT-v0.6.0.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.6.0/Refined-ChatGPT-v0.6.0.zip) 并解压。
 2. 在 Chrome 打开 `chrome://extensions`，开启「开发者模式」，点「加载已解压的扩展程序」，选择含有 `manifest.json` 的文件夹。
 3. 刷新 ChatGPT，打开一段对话。控件根据 Chrome 界面语言自动显示简体中文或英文，支持浅色和深色主题。
 
-想先试试？下载并解压[源码包](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.5.1.zip)，用 Chrome 打开 [tests/outline.html](tests/outline.html) 体验目录和划线，或打开 [tests/index.html](tests/index.html) 对照复制结果。离线演示不会改动系统剪贴板。
+想先试试？下载并解压[源码包](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.6.0.zip)，用 Chrome 打开 [tests/outline.html](tests/outline.html) 体验目录和划线，或打开 [tests/index.html](tests/index.html) 对照复制结果。离线演示不会改动系统剪贴板。
 
 ## 隐私与本地数据
 

@@ -2,8 +2,12 @@
 (() => {
   'use strict';
   const {t} = globalThis.RefinedChatGPTI18n;
-  const headings = 'h1,h2,h3,h4,h5,h6';
-  const ignore = 'pre,[data-code-block],[data-markdown-copy="code-block"],' +
+  const headings = 'h1,h2,h3,h4,h5,h6,[role="heading"][aria-level]';
+  const {assistant:selector,prompt,nonBody} = globalThis.RefinedChatGPTMessages;
+  const streaming = '[data-markdown-animated]:not([data-markdown-animated="false"]),.result-streaming,' +
+    '[data-is-streaming="true"],[data-streaming="true"]';
+  const outside = prompt + ',' + nonBody;
+  const ignore = outside + ',pre,[data-code-block],[data-markdown-copy="code-block"],' +
     '[data-chatgpt-mermaid-preview],button,nav,svg,script,style,[role="toolbar"],[role="button"],' +
     '[data-refined-chatgpt-copy],[hidden],[inert],[aria-hidden="true"],.sr-only,.hidden,.katex-html,annotation';
 
@@ -17,12 +21,22 @@
     return text.replace(/\s+/g,' ').trim();
   }
 
+  function isStreaming(node) {
+    const state = node.closest('[data-talvt-turn-state]')?.dataset.talvtTurnState;
+    if (state === 'complete' || state === 'cancelled' || state === 'error') return false;
+    return /^(streaming|generating|in[-_]progress|running)$/.test(state) ||
+      !!(node.closest(streaming) || node.querySelector(streaming));
+  }
+
   let replies = [], refresh;
   globalThis.RefinedChatGPTAnswerOutline = Object.freeze({
-    update(nodes) {
-      if (nodes.length === replies.length && nodes.every((node,i) => node === replies[i])) return;
+    selector,
+    update() {
+      const nodes = [...document.querySelectorAll(selector)].filter(node =>
+        !node.parentElement?.closest(selector) && !node.closest(outside));
+      const changed = nodes.length !== replies.length || nodes.some((node,i) => node !== replies[i]);
       replies = nodes;
-      refresh?.();
+      refresh?.(changed);
     },
     connect
   });
@@ -50,7 +64,7 @@
         display:flex;align-items:center;justify-content:center;touch-action:manipulation}
       button:hover{background:var(--hover);color:var(--strong)}
       button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
-      .collapse{margin-left:auto;width:28px;height:28px;color:var(--text)}
+      .collapse{order:2;margin-left:auto;width:28px;height:28px;color:var(--text)}
       .list{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;list-style:none;
         scrollbar-color:transparent transparent;margin:0;padding:0 2px 0 0}
       .list:is(:hover,:focus-within){scrollbar-color:light-dark(#cccfd5,#63656a) transparent}
@@ -67,6 +81,16 @@
       .open svg{max-width:80%}
       .popup{position:absolute;top:0;left:0;padding:12px 8px;background:var(--surface);
         border:1px solid var(--line);border-radius:20px;box-shadow:0 5px 24px #0002}
+      nav[aria-busy=true] header::after{content:'';order:1;width:5px;height:5px;border-radius:50%;background:var(--blue)}
+      @keyframes appear{from{opacity:0}to{opacity:1}}
+      @keyframes breathe{from{opacity:.3}to{opacity:1}}
+      @media(prefers-reduced-motion:no-preference){
+        nav[aria-busy=true] header::after{animation:breathe .85s ease-in-out infinite alternate}
+        nav[aria-busy=true] .item{transition:background-color .22s,color .18s}
+        nav[aria-busy=true] .item[aria-current]::before{animation:appear .24s ease-out}
+        .enter{animation:appear var(--animation-duration-streaming-text,.7s) ease-in-out backwards;
+          animation-delay:var(--delay,0ms)}
+      }
       @media print{:host{display:none}}
     `;
     const open = button(root,'open',() => toggle(true),'answerOutline');
@@ -78,8 +102,11 @@
     const title = element('span',header);
     const collapse = button(header,'collapse',() => toggle(false),'collapseAnswer');
     const list = element('ol',panel,'list');
+    const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');
+    const words = new Intl.Segmenter(undefined,{granularity:'word'});
     let reply, container, current, landed, frame, layout, dirty = true;
-    let rows = [], folded = false, popup = false, narrow = false;
+    // 首次由可用宽度决定，手动展开或收起后沿用用户的选择。
+    let rows = [], folded = null, narrow = false;
 
     function localize() {
       title.textContent = t('answerOutline');
@@ -88,7 +115,7 @@
       collapse.setAttribute('aria-label',collapse.title = t('hideAnswerOutline'));
     }
     function display() {
-      panel.hidden = narrow ? !popup : folded;
+      panel.hidden = folded ?? narrow;
       panel.classList.toggle('popup',narrow);
       open.hidden = !panel.hidden;
       open.setAttribute('aria-expanded',String(!panel.hidden));
@@ -96,19 +123,12 @@
     }
     function toggle(show) {
       const focus = !!root.activeElement;
-      if (narrow) popup = show;
-      else folded = !show;
+      folded = !show;
       display();
-      if (focus) (show ? current?.button : open)?.focus({preventScroll:true});
+      if (focus) (show ? current?.button || collapse : open).focus({preventScroll:true});
     }
-    function dismiss() {
-      if (!popup) return;
-      popup = false;
-      display();
-    }
-    document.addEventListener('pointerdown',e => { if (e.target !== host) dismiss(); },true);
-    document.addEventListener('keydown',e => {
-      if (e.key === 'Escape' && (popup || e.target === host)) {
+    panel.addEventListener('keydown',e => {
+      if (e.key === 'Escape' && !e.isComposing) {
         toggle(false);
         e.stopPropagation();
       }
@@ -125,40 +145,76 @@
     async function jump(node) {
       if (!container || !reply?.contains(node)) return;
       const target = reply;
-      dismiss();
+      // 最初只有一行的回答可能刚刚撑开了内层滚动区。
+      container = scrollParent(node);
       if (await jumpHeading(node,container) && container && replies.includes(target) && target.contains(node)) {
         landed = {reply:target,node,top:container.scrollTop};
         schedule();
       }
     }
 
-    // 跳级的标题只多缩进一层。节点身份决定落点，重名小节也可以分别跳转。
-    function rebuild() {
+    // 保持已出现的文字及其动画，只有本帧新增的词渐现。一次到达的长标题也不排队等待。
+    function writeLabel(item, label, animate) {
+      const old = item.title;
+      if (label === old) return;
+      item.title = label;
+      if (!animate || reducedMotion.matches || panel.hidden || !label.startsWith(old)) {
+        item.textContent = label;
+        return;
+      }
+      const suffix = label.slice(old.length);
+      let delay = 0;
+      for (const {segment,index} of words.segment(suffix)) {
+        const span = element('span',item,'enter',delay >= 175 ? suffix.slice(index) : segment);
+        span.style.setProperty('--delay',delay+'ms');
+        if (delay >= 175) break;
+        if (segment.trim()) delay += 35;
+      }
+    }
+    function settleText(event) {
+      const span = event.target;
+      if (!span.matches('.enter')) return;
+      const item = span.parentElement;
+      span.replaceWith(span.textContent);
+      if (!item.firstElementChild) item.normalize();
+    }
+    list.addEventListener('animationend',settleText);
+    list.addEventListener('animationcancel',settleText);
+
+    // 跳级的标题只多缩进一层。同一位置的标题被重新渲染时，更新落点，保留焦点和渐现进度。
+    function rebuild(live, switching) {
       dirty = false;
       const stack = [], next = [];
-      for (const node of reply.querySelectorAll(headings)) {
+      // 生成中可能分多段挂载，第一段正文并不一定包含新标题。
+      const body = live ? reply : reply.querySelector('[data-response-body]') || reply;
+      const nodes = body.querySelectorAll(headings);
+      // 旧版页面可能没有生成状态。只对已经挂载的回答中新追加的标题做渐现。
+      const animate = switching ? live && nodes.length === 1 : live || !reply.closest('[data-talvt-turn-state]');
+      for (const node of nodes) {
         if (node.closest(ignore + ',code') || !node.checkVisibility({visibilityProperty:true})) continue;
         const label = labelOf(node);
         if (!label) continue;
-        const rank = Number(node.localName[1]);
+        const rank = Number(node.ariaLevel || node.localName[1]);
         while (stack.length && stack.at(-1) >= rank) stack.pop();
         const depth = stack.length;
         stack.push(rank);
-        const row = rows[next.length];
-        const li = row?.node === node ? row.li : document.createElement('li');
-        const item = li.firstChild || button(li,'item',() => jump(node));
-        item.tabIndex = current?.button === item ? 0 : -1;
-        li.style.setProperty('--depth',depth);
-        li.setAttribute('aria-level',depth+1);
-        if (item.textContent !== label) item.textContent = item.title = label;
-        next.push({node,button:item,li});
+        let row = rows[next.length];
+        if (!row) {
+          row = {li:element('li',list)};
+          row.button = button(row.li,'item',() => jump(row.node));
+          row.button.tabIndex = -1;
+        }
+        row.node = node;
+        if (row.depth !== depth) {
+          row.depth = depth;
+          row.li.style.setProperty('--depth',depth);
+          row.li.setAttribute('aria-level',depth+1);
+        }
+        writeLabel(row.button,label,animate);
+        next.push(row);
       }
-      // 流式追加标题时，保留已有项目的焦点和列表滚动位置。
-      if (next.length >= rows.length && rows.every((row,i) => row.node === next[i].node)) {
-        for (let i=rows.length; i<next.length; i++) list.append(next[i].li);
-      } else {
-        list.replaceChildren(...next.map(row=>row.li));
-      }
+      for (let i=next.length;i<rows.length;i++) rows[i].li.remove();
+      if (current && !next.includes(current)) current = null;
       rows = next;
     }
 
@@ -181,13 +237,13 @@
       reveal();
     }
 
-    // 只使用原生侧栏与回答正文之间的空白，缩放或收起侧栏时重新测量。
-    function place(bounds, top, bottom) {
+    // 根据原生侧栏与正文之间的空白选择布局，窄屏展开时覆盖在正文上方。
+    function place(bounds, top, bottom, live) {
       const main = reply.closest('main')?.getBoundingClientRect();
       const left = Math.max(0,bounds.left,main && main.right >= innerWidth-20 ? main.left : 0);
       const text = reply.querySelector('[data-markdown-text-style],.markdown') || reply;
       const edge = Math.max(text.getBoundingClientRect().left,reply.getBoundingClientRect().left);
-      const gap = Math.floor(edge-left);
+      const gap = Math.max(folded === null && !live ? 0 : 16,Math.floor(edge-left));
       const y = top + Math.min(84,(bottom-top)*.13);
       const height = Math.floor(bottom-y-24);
       if (gap < 16 || height < 96) return false;
@@ -198,7 +254,6 @@
       const key = [x,y,height,width,size,compact].join();
       if (layout !== key) {
         layout = key;
-        if (narrow !== compact) popup = false;
         narrow = compact;
         host.style.left = x+'px';
         host.style.top = y+'px';
@@ -215,7 +270,7 @@
       if (records.some(record => {
         const node = record.target;
         if (node.parentElement?.closest(headings) || node.matches?.(headings)) return true;
-        if (record.type === 'attributes') return node.querySelector(headings);
+        if (record.type === 'attributes') return node === reply || node.matches('.markdown,[data-markdown-text-style]') || node.querySelector(headings);
         return [...record.addedNodes,...record.removedNodes].some(el =>
           el.nodeType === 1 && (el.matches(headings) || el.querySelector(headings)));
       })) {
@@ -232,11 +287,10 @@
       rows = [];
       list.replaceChildren();
       list.scrollTop = 0;
-      popup = false;
       layout = null;
       dirty = true;
       if (reply) changes.observe(reply,{subtree:true,childList:true,characterData:true,
-        attributeFilter:['hidden','aria-hidden','class']});
+        attributeFilter:['hidden','aria-hidden','class','aria-level','role']});
     }
 
     function track() {
@@ -251,18 +305,32 @@
       const top = Math.max(0,bounds.top), bottom = Math.min(innerHeight,bounds.bottom);
       // 用同一条阅读线判定回答和小节，避免最后一节很短时提前切到下一轮。
       const line = top + inset(container) + 8;
-      const atEnd = container.scrollTop > 0 && container.scrollTop + container.clientHeight >= container.scrollHeight - 1;
+      const remaining = container.scrollHeight - container.clientHeight - container.scrollTop;
+      const bottomVisible = remaining <= 1;
+      const atEnd = container.scrollTop > 0 && bottomVisible;
       if (landed && (landed.top !== container.scrollTop || !landed.reply.isConnected || landed.node?.isConnected === false)) landed = null;
       let active, previous;
       for (const node of replies) {
-        const box = node.getBoundingClientRect();
+        // 生成时的外层可能是 display:contents，本身没有布局框。
+        let box = node.getBoundingClientRect();
+        if (!box.width) box = node.querySelector('[data-markdown-text-style],.markdown,[data-response-body]')?.getBoundingClientRect() || box;
         if (!box.width || box.bottom <= top || box.top >= bottom || node.closest('[inert],[hidden],[aria-hidden="true"]')) continue;
         previous = node;
-        if (!atEnd && box.bottom >= line) { active = node; break; }
+        if (!active && box.bottom >= line) active = node;
+        if (active && !bottomVisible) break;
       }
-      changeReply(landed?.reply || active || previous);
-      if (reply && dirty) rebuild();
-      if (!rows.length || !place(bounds,top,bottom)) {
+      // 整段对话还未超出一屏时，生成结束也不要跳回上一轮。
+      const follow = atEnd || (bottomVisible && previous && (previous === reply || isStreaming(previous)));
+      const next = landed?.reply || (follow ? previous : active || previous);
+      const switching = next !== reply;
+      changeReply(next);
+      const live = !!reply && isStreaming(reply);
+      if (panel.ariaBusy !== String(live)) {
+        panel.ariaBusy = String(live);
+        dirty = true;
+      }
+      if (reply && dirty) rebuild(live,switching);
+      if ((!rows.length && !live) || !place(bounds,top,bottom,live)) {
         host.remove();
         return;
       }
@@ -270,6 +338,7 @@
         document.body.append(host);
         display();
       }
+      if (!rows.length) return;
       let index = 0, end = rows.length;
       while (index + 1 < end) {
         const mid = (index + end) >> 1;
@@ -277,7 +346,8 @@
         else end = mid;
       }
       if (landed) index = landed.node ? Math.max(0,rows.findIndex(row => row.node === landed.node)) : 0;
-      else if (atEnd) index = rows.length-1;
+      // 新的一行排版后，页面自动跟随可能晚几帧。只切换目录高亮，不干预正文滚动。
+      else if (atEnd || (live && remaining <= inset(container))) index = rows.length-1;
       select(rows[index]);
     }
 
@@ -288,12 +358,17 @@
       if (replies.length) container = scrollParent(replies[0]);
       schedule();
     });
-    refresh = () => {
+    refresh = (changed = true) => {
+      if (!changed) return schedule();
       resize.disconnect();
       landed = null;
       container = replies.length ? scrollParent(replies[0]) : null;
       if (container) resize.observe(container);
-      for (const node of replies) resize.observe(node);
+      for (const node of replies) {
+        resize.observe(node);
+        // display:contents 自身不会发出尺寸变化，观察包含正文的布局框。
+        if (!node.getClientRects().length && node.parentElement) resize.observe(node.parentElement);
+      }
       schedule();
     };
     window.addEventListener('scroll',e => {

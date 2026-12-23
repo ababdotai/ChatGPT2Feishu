@@ -7,6 +7,7 @@
   const response = '[data-chatgpt-assistant-response]';
   const body = '[data-response-body]';
   const answer = legacy + ',' + response + ' ' + body;
+  const answerOutline = globalThis.RefinedChatGPTAnswerOutline;
   const turn = '[data-talvt-turn-state],[data-testid^="conversation-turn-"],[data-turn="assistant"]';
   const containerOf = node => node.closest(turn) || node.closest('[data-turn-key],[data-virtualized-turn],article,section');
   const nativeAction = 'button[data-testid="copy-turn-action-button"],button[data-testid="good-response-turn-action-button"],button[data-testid="bad-response-turn-action-button"]';
@@ -346,8 +347,8 @@
   function reconcile() {
     frame = 0;
     const current = new Set(Array.from(document.querySelectorAll(answer)).filter(isAnswer));
-    // 复制与回答目录使用完全相同的正文边界，避免重复识别同一轮。
-    globalThis.RefinedChatGPTAnswerOutline?.update([...current]);
+    // 流式正文可以早于可复制的回答出现，目录独立识别，复制仍只绑定正式正文。
+    answerOutline?.update();
     for (const [reply, tool] of tools) {
       if (current.has(reply)) continue;
       tools.delete(reply);
@@ -376,7 +377,7 @@
 
   // 仅在消息边界或操作行有结构变化时合并检查，忽略流式文字和扩展自己的插入。
   let frame = 0;
-  const marker = [legacy, response, body, '[data-markdown-copy]', nativeAction].join(',');
+  const marker = [legacy, response, body, '[data-markdown-copy]', nativeAction, answerOutline?.selector].filter(Boolean).join(',');
   function relevant(record) {
     if (record.type === 'attributes') return true;
     for (const node of [...record.addedNodes, ...record.removedNodes]) {
@@ -396,7 +397,8 @@
   watcher.observe(document.documentElement, {
     childList: true, subtree: true,
     attributeFilter: ['data-message-author-role','data-chatgpt-assistant-response','data-response-body',
-      'data-talvt-turn-state','data-turn-key','data-virtualized-turn','data-turn','data-testid','data-markdown-copy']
+      'data-talvt-turn-state','data-turn-key','data-virtualized-turn','data-turn','data-testid','data-markdown-copy',
+      'data-turn-response','data-final-response','data-markdown-animated','data-is-streaming','data-streaming']
   });
   // 仅重建扩展自己的控件，保留页面原文、选区和用户选择的复制方式。
   let mountedLocale = i18n.locale;
