@@ -388,10 +388,35 @@ export async function checkOutline(send, evaluate, language) {
   assert.equal(await evaluate('getSelection().toString()'), 'New chat');
   console.log('PASS 聊天清空后移除目录，新对话无旧提问或重复入口，整页滚动跳转');
 
+  // 跨位数时只缩放计数，入口、图标和邻近按钮的点击位置保持不动。
+  await resize(1380,820);
+  let baseline, lastSize = Infinity;
+  for (const total of [9,10,100,1000]) {
+    await evaluate(`
+      while (thread.childElementCount < ${total}) {
+        const turn = pending.cloneNode(true);
+        turn.firstChild.textContent = 'Prompt ' + thread.childElementCount;
+        thread.append(turn);
+      }
+      window.scrollTo(0,document.scrollingElement.scrollHeight);
+    `);
+    await settle();
+    assert.equal(await progress(), total+'/'+total);
+    const boxes = await read(`['.prev','.open','.open svg','.next'].map(s=>$(s).getBoundingClientRect().toJSON())`);
+    baseline ??= boxes;
+    assert.deepEqual(boxes,baseline);
+    assert.equal(boxes[1].width,boxes[0].width);
+    const digits = await read('$(".progress").getBoundingClientRect().toJSON()');
+    assert.ok(digits.left > boxes[1].left && digits.right < boxes[1].right);
+    const size = await read('parseFloat(getComputedStyle($(".progress")).fontSize)');
+    assert.ok(size > 0 && size < lastSize);
+    lastSize = size;
+  }
+  console.log('PASS 目录计数从 9/9 增至 1000/1000 时字号自动缩小，入口和上下箭头等宽且位置不变');
+
   // 模拟长对话：页面始终只挂载相邻的四轮，滚动后连同节点一起替换。
   await evaluate('thread.replaceChildren()');
   await settle();
-  await resize(1380,820);
   await language('zh-CN');
   await evaluate(`
     thread.style.cssText = 'height:760px;overflow-y:auto;overflow-anchor:none';

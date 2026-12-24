@@ -502,6 +502,19 @@ export async function checkSplit(send,evaluate,language,manifest) {
   assert.ok(await ephemeral.read('$(".cache").hidden && !$(".excerpts").hidden && $(".excerpts span").textContent==="1"'));
   assert.ok(await evaluate('previousEntries===JSON.stringify(Object.entries(store).filter(([k])=>k.startsWith("excerpts:")))'));
   console.log('PASS 缺少侧聊标识时可以摘记提问，只保留在当前侧聊内，不写入主话题或其他侧聊');
+  await run(`
+    for (let i=2;i<=10;i++) {
+      const question=document.createElement('div');
+      question.dataset.chatgptUserMessage='';
+      question.style.height='160px';
+      question.textContent='侧聊提问 '+i;
+      side.append(question);
+    }
+    side.scrollTop=side.scrollHeight;
+  `);
+  assert.equal(await ephemeral.read('$(".progress").textContent'),'10/10');
+  assert.ok(await ephemeral.read(`[".prev",".open",".next"].every(s=>rect($(s)).width===26) &&
+    rect($(".progress")).width<rect($(".open")).width`),'紧凑侧聊的两位数计数应完整显示在等宽按钮内');
   await run('wrapper.remove(); document.documentElement.classList.remove("dark")');
   assert.ok(await evaluate('listeners.size===mainListeners'));
   assert.equal(await evaluate('document.querySelectorAll(sideHost).length'),0);

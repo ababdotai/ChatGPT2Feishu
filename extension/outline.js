@@ -164,15 +164,18 @@
     }
     svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .dock{align-items:center;gap:6px}
-    .dock button{box-shadow:0 1px 3px #00000006,0 4px 14px #0000000a}
-    .dock button:not(.open){width:36px;aspect-ratio:1}
-    .open{flex-direction:column;gap:3px;padding:10px 6px;min-width:40px}
+    .dock button{width:36px;box-shadow:0 1px 3px #00000006,0 4px 14px #0000000a}
+    .dock button:not(.open){aspect-ratio:1}
+    .open{flex-direction:column;gap:3px;padding:10px 2px;container-type:inline-size}
     .dock button[aria-expanded=true],.pin[aria-pressed=true]{background:var(--active);border-color:var(--line)}
-    .excerpts{position:relative;width:36px;aspect-ratio:1}
+    .excerpts{position:relative}
     .excerpts span{position:absolute;right:-5px;top:-4px;padding:0 4px;min-width:17px;line-height:17px;
       color:var(--bg);background:var(--ink);border-radius:12px;font-size:11px;font-weight:600}
     .open svg{height:20px;width:20px}
     .progress,.number,.count{font-size:12px;font-variant-numeric:tabular-nums;font-weight:500}
+    /* 按按钮内宽和字符数分配字号，固定行高避免跨位数时整列按钮移动。 */
+    .progress{font-size:min(var(--progress-size,12px),calc(160cqi / var(--chars,3)));
+      line-height:18px;white-space:nowrap;letter-spacing:normal}
     .panel{position:relative;--outline-width:initial;width:var(--outline-width,324px);max-width:calc(var(--pane) - var(--edge) - 16px);
       max-height:min(620px,76dvh);border-radius:24px;
       background:var(--bg);border:1px solid var(--line);box-shadow:0 2px 6px #00000005,0 12px 36px #00000012;
@@ -320,9 +323,9 @@
     :host([data-refined-chatgpt-side-outline]){--edge:5px}
     :host([data-refined-chatgpt-side-outline]) .panel{max-height:min(620px,var(--panel-height))}
     :host([data-refined-chatgpt-side-outline]) .excerpts span{right:-3px}
-    :host([data-refined-chatgpt-side-outline][data-compact]) .dock button{width:auto;min-width:26px;min-height:26px}
-    :host([data-refined-chatgpt-side-outline][data-compact]) .dock .open{padding:6px 2px}
-    :host([data-refined-chatgpt-side-outline][data-compact]) .progress{display:block;font-size:10px}
+    :host([data-refined-chatgpt-side-outline][data-compact]) .dock button{width:26px;min-height:26px}
+    :host([data-refined-chatgpt-side-outline][data-compact]) .dock .open{padding:6px 1px}
+    :host([data-refined-chatgpt-side-outline][data-compact]) .progress{display:block;--progress-size:10px;line-height:15px}
     @media print{:host{display:none}}
   `;
 
@@ -1126,6 +1129,7 @@
     current = index;
     items[index].button.setAttribute('aria-current', 'location');
     progress.textContent = (index + 1) + '/' + items.length;
+    progress.style.setProperty('--chars',progress.textContent.length);
     prev.disabled = index === 0;
     next.disabled = index === items.length - 1;
     revealCurrent();
