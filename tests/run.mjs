@@ -8,6 +8,7 @@ import {once} from 'node:events';
 import {checkTurns} from './turns.mjs';
 import {checkOutline} from './outline.mjs';
 import {checkAnswerOutline} from './answer-outline.mjs';
+import {checkSplit} from './split.mjs';
 import {checkCache} from './cache.mjs';
 
 const manifest = JSON.parse(readFileSync(new URL('../extension/manifest.json', import.meta.url)));
@@ -182,7 +183,7 @@ try {
     const root = roots.get(document.querySelector('#thread [data-refined-chatgpt-copy]'));
     const menu = root.querySelector('.menu');
     const arrow = root.querySelector('.options');
-    return [...menu.querySelectorAll('button')].map(b=>b.getAttribute('aria-label')).join('/')==='保留图片复制/可编辑图表复制'
+    return [...menu.querySelectorAll('button')].map(b=>b.getAttribute('aria-label')).join('/')==='公式和图表转为图片/保留公式和图表的代码'
       && menu.getBoundingClientRect().bottom < arrow.getBoundingClientRect().top
       && [...menu.querySelectorAll('.choice')].every(row=>row.querySelector('input').getBoundingClientRect().left >
         row.querySelector('button').getBoundingClientRect().right);
@@ -199,7 +200,7 @@ try {
     writeFileSync(process.env.OPTIONS_PREVIEW,Buffer.from((await send('Page.captureScreenshot',{clip})).data,'base64'));
     await send('Emulation.setEmulatedMedia',{features:[]});
   }
-  await click('[aria-label="保留图片复制"]');
+  await click('[aria-label="公式和图表转为图片"]');
   await evaluate('waitForCall(5)');
   assert.ok(await evaluate('calls[4].html.includes("xᵢ") && calls[4].html.includes("data:image/png")'));
   assert.deepEqual(await defaults(),[['editable'],['editable']]);
@@ -209,7 +210,7 @@ try {
   assert.ok(await evaluate('sameSelection()'));
   await evaluate('getSelection().removeAllRanges()');
   await click('.options',1);
-  await click('[aria-label="保留图片复制"]',1);
+  await click('[aria-label="公式和图表转为图片"]',1);
   await evaluate('waitForCall(6)');
   assert.ok(await evaluate('calls[5].html.includes("data:image/png") && calls[5].text.includes("flowchart LR")'));
   await hover('#first .katex-display math');
@@ -246,7 +247,7 @@ try {
   await click('input[value="visual"]',1);
   assert.deepEqual(await defaults(),[['visual'],['visual']]);
   assert.equal(await evaluate('calls.length'),7);
-  await click('[aria-label="可编辑图表复制"]',1);
+  await click('[aria-label="保留公式和图表的代码"]',1);
   await evaluate('waitForCall(8)');
   assert.ok(await evaluate('calls[7].html.includes("language-mermaid") && !calls[7].html.includes("<img")'));
   assert.deepEqual(await defaults(),[['visual'],['visual']]);
@@ -267,14 +268,14 @@ try {
   assert.ok(await evaluate(`[...document.querySelectorAll('#thread [data-refined-chatgpt-copy]')].every(host => {
     const root = roots.get(host);
     return host.lang === 'en' && !!root.querySelector('[aria-label="Copy as Markdown"]') &&
-      root.querySelector('.feishu').title.includes('Copy with images') &&
-      root.querySelector('.choice input').getAttribute('aria-label') === 'Set “Copy with images” as default' &&
+      root.querySelector('.feishu').title.includes('Equations and diagrams as images') &&
+      root.querySelector('.choice input').getAttribute('aria-label') === 'Set “Equations and diagrams as images” as default' &&
       !/[一-龥]/.test(root.textContent.replace(root.querySelector('style').textContent,''));
   })`));
   await evaluate('getSelection().removeAllRanges()');
   await click('[aria-label="Feishu copy options"]');
   await click('input[value="editable"]');
-  await click('[aria-label="Copy diagram source"]');
+  await click('[aria-label="Equations and diagrams as code"]');
   await evaluate('waitForCall(10)');
   assert.equal(await evaluate('calls[9].html'),await evaluate('calls[0].html'));
   await click('[aria-label="Copy as Markdown"]',1);
@@ -312,19 +313,23 @@ try {
   await evaluate('waitForCall(13)');
   assert.ok(await evaluate('calls[12].html.includes("colspan=")'));
   await click('.options');
-  await click('[aria-label="按原列复制"]');
+  assert.equal(await evaluate(`roots.get(document.querySelector('#thread [data-refined-chatgpt-copy]'))
+    .querySelectorAll('.menu button').length`),2);
+  await click('[aria-label="公式和图表转为图片"]');
   await evaluate('waitForCall(14)');
-  assert.ok(await evaluate('!calls[13].html.includes("colspan=") && calls[13].text === calls[12].text'));
-  await click('.feishu');
+  await click('.options');
+  await click('[aria-label="保留公式和图表的代码"]');
   await evaluate('waitForCall(15)');
-  assert.equal(await evaluate('calls[14].html'),await evaluate('calls[12].html'));
-  console.log('PASS 飞书长文本自动加宽，按原列复制只影响本次，数据不变');
+  assert.ok(await evaluate('calls.slice(13,15).every(c => c.html === calls[12].html && c.text === calls[12].text)'));
+  assert.deepEqual(await defaults(),[['editable'],['editable']]);
+  console.log('PASS 含表格时菜单仍只有两项，主按钮和两种复制方式均自动加宽长文本列');
   await checkTurns(send, manifest);
   await checkAnswerOutline(send, evaluate, simulateLanguage, manifest);
+  await checkSplit(send, evaluate, simulateLanguage, manifest);
   await checkOutline(send, evaluate, simulateLanguage);
   await checkCache(send, evaluate);
   assert.deepEqual(unexpected, []);
-  console.log(`全部通过，共 ${results.length} 项页面测试，另含清单检查、点击流程、新版结构隔离环境、回答目录、对话目录、本地缓存与摘记回归。`);
+  console.log(`全部通过，共 ${results.length} 项页面测试，另含清单检查、点击流程、新版结构隔离环境、回答目录、分栏对话、对话目录、本地缓存与摘记回归。`);
 } finally {
   if (browser.pid && browser.exitCode === null) {
     const closed = once(browser, 'exit');

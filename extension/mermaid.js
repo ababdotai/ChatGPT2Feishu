@@ -5,7 +5,7 @@
   const panelSelector = '[data-chatgpt-mermaid-preview]';
   const blockSelector = '[data-code-block][data-language="mermaid" i]';
   const sourceSelector = '[data-code-block-source] code[data-language="mermaid" i]';
-  const options = 'button[aria-haspopup="menu"]:is([aria-label="图表选项"],[aria-label="Diagram options" i],[aria-label="Chart options" i])';
+  const options = globalThis.RefinedChatGPTCopy.chartOptions + '[aria-haspopup="menu"]';
   function previewButton(block) {
     const buttons = [...(block?.querySelectorAll('button') || [])].filter(el =>
       !el.disabled && el.getAttribute('aria-disabled') !== 'true' &&

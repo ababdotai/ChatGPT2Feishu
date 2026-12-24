@@ -81,7 +81,7 @@ export async function checkCache(send, evaluate) {
     `);
     const css = readFileSync(new URL('../extension/excerpts.css',import.meta.url),'utf8');
     await run('document.head.appendChild(document.createElement("style")).textContent='+JSON.stringify(css));
-    for (const file of ['search-input.js','i18n.js','message-roots.js','outline-cache.js','excerpt-style.js','excerpts.js','outline.js']) {
+    for (const file of ['search-input.js','i18n.js','raster.js','convert.js','message-roots.js','outline-cache.js','excerpt-style.js','figure-excerpts.js','excerpts.js','outline.js']) {
       const code = readFileSync(new URL('../extension/'+file,import.meta.url),'utf8');
       await run('((location)=>{'+code+'\n})(route)');
     }
@@ -914,4 +914,360 @@ export async function checkCache(send, evaluate) {
   await wait(170);
   await expectMode(null);
   console.log('PASS 生成与最终正文均可摘记，高亮避开同文思考区，工具、分析及编辑框不提供摘记');
+
+  // 展开前后的箭头都应指向样式面板，包括宿主菜单靠近视口边缘时的反向展开。
+  await mount(4,true);
+  const beforePalette = await storageRows();
+  await run(`
+    const passage = document.querySelector('${ref}');
+    passage.textContent = 'Selected text';
+    passage.style.cssText = 'position:fixed;top:300px;left:180px';
+    const toolbar = document.createElement('div');
+    toolbar.dataset.selectionPopup = '';
+    toolbar.style.cssText = 'display:flex;position:fixed;top:330px;left:180px';
+    const ask = document.createElement('button');
+    ask.textContent = '询问 ChatGPT';
+    ask.dataset.selectionShortcut = '1';
+    toolbar.append(ask);
+    document.body.append(toolbar);
+    getSelection().selectAllChildren(passage);
+    const direction = () => {
+      const action = document.querySelector('${save}');
+      const matrix = new DOMMatrix(getComputedStyle(action.lastElementChild).transform);
+      const panel = document.querySelector('[data-refined-chatgpt-palette]');
+      const rect = action.getBoundingClientRect(), box = panel?.getBoundingClientRect();
+      return [matrix.a > 0 ? 'up' : 'down',!box ? null : box.bottom <= rect.top ? 'up' : box.top >= rect.bottom ? 'down' : 'overlap'];
+    };
+  `);
+  const expectArrow = async (direction,expanded) => {
+    await settle();
+    assert.deepEqual(await run('direction()'),[direction,expanded ? direction : null]);
+  };
+  await expectArrow('down',false);
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',...await point(save)});
+  await expectArrow('down',true);
+  await send('Emulation.setDeviceMetricsOverride',{width:960,height:380,deviceScaleFactor:1,mobile:false});
+  await expectArrow('up',true);
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});
+  await expectArrow('up',false);
+  await run("passage.style.top='70px'; toolbar.style.top='30px'");
+  await expectArrow('down',false);
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',...await point(save)});
+  await expectArrow('down',true);
+  await run("toolbar.remove(); passage.style.top='200px'");
+  await expectArrow('up',true);
+  assert.equal(await run('getSelection().toString()'),'Selected text');
+  assert.deepEqual(await storageRows(),beforePalette);
+  console.log('PASS 摘记箭头随样式面板实际方向切换，覆盖上下边缘、窗口缩放、原生及独立按钮');
+
+  // 图表和图片摘记共用文字摘记的章节、搜索、存储与跳转，同文图表按出现顺序区分。
+  await send('Emulation.setDeviceMetricsOverride',{width:1380,height:820,deviceScaleFactor:1,mobile:false});
+  await mount(4,true);
+  await run("chrome.storage.local.set({'excerpts:v1:topic-a':[]})");
+  const bookmark = '[data-refined-chatgpt-figure]';
+  const diagrams = `
+    const reply = document.querySelector('${ref}');
+    reply.dataset.messageId = 'answer-6';
+    let optionsClicks = 0;
+    function diagram(id,label) {
+      const panel = document.createElement('div');
+      panel.id = id;
+      panel.dataset.chatgptMermaidPreview = '';
+      const make = tag => document.createElementNS('http://www.w3.org/2000/svg',tag);
+      const svg = make('svg'), group = make('g'), text = make('text');
+      svg.setAttribute('width',250);
+      svg.setAttribute('height',60);
+      group.classList.add('node');
+      text.setAttribute('y',32);
+      text.textContent = '起点和终点';
+      group.append(text);
+      svg.append(group);
+      const options = document.createElement('button');
+      options.ariaLabel = label;
+      options.textContent = '…';
+      options.onclick = () => optionsClicks++;
+      panel.append(svg,options,document.createElement('button'));
+      return panel;
+    }
+    const chart1 = diagram('chart1','图表选项'), chart2 = diagram('chart2','Diagram options');
+    reply.replaceChildren(chart1,chart2);
+    const tool = diagram('tool','图表选项');
+    tool.dataset.turnResponse = 'tool';
+    reply.append(tool);
+    tool.style.position='absolute';
+    tool.style.left='0';
+    const states = () => Array.from(document.querySelectorAll('${bookmark}'),b => b.ariaPressed);
+  `;
+  await run(diagrams);
+  await settle();
+  assert.deepEqual(await run('states()'),['false','false']);
+  assert.equal(await run(`chart1.querySelector('${bookmark}').nextSibling.ariaLabel`),'图表选项');
+  await press('#chart1 [aria-label="图表选项"]');
+  assert.equal(await run('optionsClicks'),1);
+  await run(`chart1.querySelector('${bookmark}').click()`);
+  assert.deepEqual(await storageRows(),[]);
+  await press('#chart2 '+bookmark);
+  await settle();
+  const [record] = await storageRows();
+  assert.deepEqual([record.kind,record.chapter.id,record.offset],['diagram','A-6',1]);
+  assert.match(record.preview,/^data:image\/webp;base64,/);
+  assert.equal(await run('optionsClicks'),1);
+  assert.deepEqual(await run('states()'),['false','true']);
+  await press('#chart1 '+bookmark);
+  await settle();
+  assert.deepEqual(await run('states()'),['true','true']);
+  await press('#chart1 '+bookmark);
+  assert.deepEqual(await storageRows(),[record]);
+  await mount(4,true);
+  await run(diagrams);
+  await settle();
+  assert.deepEqual(await run('states()'),['false','true']);
+  assert.deepEqual(await marks(),[]);
+  // 图表容器可能裁掉上方的提示文字，不能让提示的阴影单独留在工具栏里。
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',...await point('#chart2 '+bookmark)});
+  await settle();
+  assert.equal(await run(`getComputedStyle(chart2.querySelector('${bookmark}:hover'),'::after').boxShadow`),'none');
+  await run(`
+    const nativeOptions = chart2.querySelector('[aria-label="Diagram options"]');
+    nativeOptions.remove();
+  `);
+  await settle();
+  assert.ok(await run('!!chart2.querySelector("[data-refined-chatgpt-figure=overlay]")'));
+  await run(`
+    chart2.removeAttribute('data-chatgpt-mermaid-preview');
+    const toolbar = document.createElement('div');
+    toolbar.append(nativeOptions,chart2.lastElementChild);
+    chart2.append(toolbar);
+  `);
+  await settle();
+  assert.deepEqual(await run('states()'),['false','true']);
+  assert.equal(await run('nativeOptions.previousElementSibling.ariaLabel'),'删除图表摘记');
+  ui = await outlineControls(send,settle);
+  await ui.click('.excerpts');
+  await send('Input.insertText',{text:'终点'});
+  await settle();
+  assert.equal(await ui.read('$(".figure mark").textContent'),'终点');
+  assert.ok(await ui.read('$(".figure img").naturalWidth && !$(".ink-edit")'));
+  await ui.click('.figure');
+  await wait(350);
+  assert.deepEqual(await run('[chart1,chart2].map(el=>el.querySelector("svg").getAnimations().length)'),[0,1]);
+  await run("chart2.remove()");
+  await settle();
+  assert.deepEqual(await run('states()'),['false']);
+  assert.deepEqual(await storageRows(),[record]);
+  console.log('PASS 中英文图表选项与摘记相邻，同文多图分别保存、删除，刷新后按图中文字搜索并跳回原图');
+
+  // 离屏图表只有带围栏源码的占位块，进入视口后整块替换。旧摘记只有同文序号和保存时的位置。
+  const legacy = {...record};
+  delete legacy.diagramIndex;
+  await run(`
+    const gap = height => {
+      const div = document.createElement('div');
+      div.style.height = height+'px';
+      return div;
+    };
+    const pending = () => {
+      const shell = gap(96), block = gap(96);
+      block.dataset.markdownCopy = 'code-block';
+      block.dataset.markdownCopyText = '~~~mermaid\\ngraph TD; A-->B\\n~~~';
+      shell.append(block);
+      return shell;
+    };
+    const lead = gap(2200), tail = gap(2400), slot = pending();
+    const article = reply.closest('article');
+    article.style.height = 'auto';
+    main.style.overflowAnchor = 'none';
+    reply.replaceChildren(chart1,lead,slot,tail);
+    main.scrollTop = main.scrollHeight;
+    let target;
+    const observePreview = (placeholder,after) => {
+      const observer = new IntersectionObserver(entries => {
+        if (!entries.some(entry=>entry.isIntersecting)) return;
+        observer.disconnect();
+        setTimeout(()=>{
+          target = diagram('target','图表选项');
+          placeholder.replaceWith(target);
+          after?.();
+        },100);
+      },{root:main});
+      observer.observe(placeholder);
+    };
+    observePreview(slot,()=>setTimeout(()=>{
+      lead.style.height = '3150px';
+      const rebuilt = diagram('rebuilt','图表选项');
+      target.replaceWith(rebuilt);
+      target = rebuilt;
+    },80));
+    const centered = () => {
+      const box = target?.querySelector('svg').getBoundingClientRect();
+      return !!box && Math.abs(box.y+box.height/2-main.getBoundingClientRect().y-main.clientHeight/2)<2;
+    };
+    chrome.storage.local.set({'excerpts:v1:topic-a':[${JSON.stringify(legacy)}]});
+  `);
+  await settle();
+  await ui.click('.excerpts');
+  await ui.click('.figure img');
+  assert.equal(await ui.read('$("nav > div[role=status]:not([hidden])").textContent'),'正在定位原图…');
+  await wait(650);
+  assert.ok(await run('centered()'),'图表懒加载并重排后应停在目标图，而非保存时的旧位置');
+  assert.deepEqual(await run('[chart1,target].map(el=>el.querySelector("svg").getAnimations().length)'),[0,1]);
+  assert.ok(await ui.read('$("nav").hidden'));
+  console.log('PASS 旧摘记从长回答底部点击缩略图，加载原位图表并在重排后对准重建的原图');
+
+  // 保存时第一张图还没挂载，回访时恰好反过来。两图文字相同，不能把第一张当成目标。
+  await run(`
+    const firstSlot = pending();
+    chart1.replaceWith(firstSlot);
+  `);
+  await settle();
+  assert.deepEqual(await run('states()'),['true'],'前一张同名图卸载后，第二张的旧摘记仍应生效');
+  await run(`
+    article.dataset.virtualizedTurn = 'true';
+    article.dataset.turnKey = 'turn-6';
+    chrome.storage.local.set({'excerpts:v1:topic-a':[]});
+  `);
+  await settle();
+  await press('#rebuilt '+bookmark);
+  const [second] = await storageRows();
+  assert.deepEqual([second.diagramIndex,second.offset],[1,0]);
+  assert.doesNotMatch(JSON.stringify(second),/graph TD/);
+  await run(`
+    firstSlot.replaceWith(chart1);
+    const secondSlot = pending();
+    target.replaceWith(secondSlot);
+    main.scrollTop = main.scrollHeight;
+    observePreview(secondSlot);
+    chrome.storage.local.set({outlineJumpMode:'smooth'});
+  `);
+  await settle();
+  assert.deepEqual(await run('states()'),['false']);
+  await ui.click('.excerpts');
+  await ui.click('.figure span');
+  await wait(1050);
+  assert.ok(await run('centered()'));
+  assert.deepEqual(await run('states()'),['false','true']);
+  assert.ok(await ui.read('$("nav").hidden'));
+  console.log('PASS 同文图表先后加载次序颠倒，点击标题平滑跳转至第二张，摘记按钮不串图');
+
+  // 虚拟轮次收缩后，原图在回答内的偏移已超过整轮占位高度。
+  await run(`
+    const prompt = reply.previousElementSibling;
+    const spacer = gap(5000);
+    article.after(spacer);
+    article.replaceChildren();
+    article.style.height = '220px';
+    main.scrollTop = main.scrollHeight;
+    const showTurn = new IntersectionObserver(entries=>{
+      if (!entries.some(entry=>entry.isIntersecting)) return;
+      showTurn.disconnect();
+      article.style.height = 'auto';
+      article.append(prompt,reply);
+    },{root:main});
+    showTurn.observe(article);
+    chrome.storage.local.set({outlineJumpMode:'fast'});
+  `);
+  await settle();
+  await ui.click('.excerpts');
+  await ui.click('.figure');
+  await wait(460);
+  assert.ok(await run('reply.isConnected && centered()'),'先加载收缩的整轮占位，再定位回答深处的图');
+  assert.ok(await ui.read('$("nav").hidden'));
+  console.log('PASS 整轮卸载并收缩后重新载入，跳到回答深处的原图');
+
+  await run(`
+    spacer.remove();
+    const late = pending();
+    target.replaceWith(late);
+    main.scrollTop = main.scrollHeight;
+  `);
+  await settle();
+  await ui.click('.excerpts');
+  await ui.click('.figure');
+  await send('Input.dispatchMouseEvent',{type:'mouseWheel',x:220,y:360,deltaX:0,deltaY:300});
+  await settle();
+  await run('const manual = main.scrollTop; target = diagram("late","图表选项"); late.replaceWith(target)');
+  await wait(350);
+  assert.ok(await run('main.scrollTop === manual && !centered() && !target.querySelector("svg").getAnimations().length'));
+  assert.deepEqual(await storageRows(),[second]);
+  await ui.click('.close');
+  console.log('PASS 用户接管滚动后，迟到的图表不再抢回位置');
+
+  // 原位置的图已被修改，其他回答及同一回答的另一张同名图均不能替代它。
+  await run(`
+    target.querySelector('text').textContent = '另一张图';
+    const other = diagram('other-turn','图表选项');
+    article.nextElementSibling.lastElementChild.append(other);
+    main.scrollTop = main.scrollHeight;
+    const beforeMissing = main.scrollTop;
+  `);
+  await settle();
+  await ui.click('.excerpts');
+  await ui.click('.figure');
+  await wait(2650);
+  assert.ok(await ui.read('$("nav > div[role=status]:not([hidden])").textContent.includes("原图未加载或已变更")'));
+  assert.ok(await run('main.scrollTop === beforeMissing && [chart1,target,other].every(el => !el.querySelector("svg").getAnimations().length)'));
+  assert.deepEqual(await storageRows(),[second]);
+  await ui.click('.close');
+  await run('other.remove()');
+  console.log('PASS 原图已更改时不跳到同名图，返回原位置并保留摘记');
+
+  await run(`
+    article.removeAttribute('data-virtualized-turn');
+    article.removeAttribute('data-turn-key');
+    article.style.height = '240px';
+    main.style.overflowAnchor = '';
+    const img = new Image(), source = document.createElement('canvas');
+    source.width = 400;
+    source.height = 240;
+    source.getContext('2d').fillRect(0,0,200,120);
+    img.alt = '生成的图片';
+    img.src = source.toDataURL() + '#SIGNED_SECRET';
+    img.width = 200;
+    const zoom = document.createElement('button');
+    zoom.append(img);
+    reply.replaceChildren(zoom);
+    const user = reply.previousElementSibling;
+    user.append(img.cloneNode());
+    img.decode();
+  `);
+  await settle();
+  assert.deepEqual(await run('states()'),['false']);
+  const imageBtn = await point(bookmark);
+  assert.ok(await run(`img.getBoundingClientRect().right > ${imageBtn.x} && img.getBoundingClientRect().left < ${imageBtn.x} &&
+    document.elementFromPoint(${imageBtn.x},${imageBtn.y}).matches('${bookmark}')`));
+  await press(bookmark);
+  const imageRows = await storageRows();
+  assert.equal(imageRows[0].kind,'image');
+  assert.match(imageRows[0].preview,/^data:image\/webp;base64,/);
+  assert.doesNotMatch(JSON.stringify(imageRows),/SIGNED_SECRET|image\/png/);
+  await run(`
+    const canvasPanel = diagram('canvas-panel','图表选项');
+    const canvas = document.createElement('canvas');
+    canvas.ariaLabel = '暂无预览';
+    canvas.width=240;
+    canvas.height=90;
+    canvasPanel.firstElementChild.replaceWith(canvas);
+    reply.replaceChildren(canvasPanel);
+    rejectWrites=true;
+  `);
+  await settle();
+  await press(bookmark);
+  assert.deepEqual(await storageRows(),imageRows);
+  assert.deepEqual(await run('states()'),['false']);
+  assert.equal(await run(`document.querySelector('${bookmark}').dataset.figureStatus`),'摘记未保存，点击重试');
+  await run('rejectWrites=false');
+  await press(bookmark);
+  assert.equal((await storageRows())[0].preview,null);
+  await ui.click('.excerpts');
+  assert.ok(await ui.read('$(".figure svg") && $(".figure").textContent.includes("暂无预览")'));
+  await ui.click('.figure');
+  await wait(360);
+  assert.equal(await run('canvas.getAnimations().length'),1);
+  await press(bookmark);
+  assert.deepEqual(await storageRows(),imageRows);
+  await run('visit("/c/topic-b",4,"B")');
+  await settle();
+  assert.deepEqual(await run('states()'),[]);
+  assert.deepEqual(await storageRows(),imageRows);
+  console.log('PASS 生成图片入口避开放大按钮与用户上传图，不存原始地址，写入失败可重试，无缩略图仍可定位');
 }

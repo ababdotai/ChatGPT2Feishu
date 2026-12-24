@@ -8,11 +8,15 @@
   const body = '[data-response-body]';
   const answer = legacy + ',' + response + ' ' + body;
   const answerOutline = globalThis.RefinedChatGPTAnswerOutline;
+  const {scrollParent,viewport} = globalThis.RefinedChatGPTMessages;
   const turn = '[data-talvt-turn-state],[data-testid^="conversation-turn-"],[data-turn="assistant"]';
   const containerOf = node => node.closest(turn) || node.closest('[data-turn-key],[data-virtualized-turn],article,section');
   const nativeAction = 'button[data-testid="copy-turn-action-button"],button[data-testid="good-response-turn-action-button"],button[data-testid="bad-response-turn-action-button"]';
   // 以正文节点为键。虚拟滚动复用操作行时必须解除旧正文的绑定。
   const tools = new Map();
+  const replyResize = new ResizeObserver(entries => {
+    for (const {target,contentRect} of entries) tools.get(target)?.fit(contentRect.width);
+  });
   const logoURL = globalThis.chrome?.runtime?.getURL?.('icons/icon-48.png') ||
     (location.protocol === 'file:' ? '../extension/icons/icon-48.png' : '');
   const storage = globalThis.chrome?.storage;
@@ -117,7 +121,8 @@
         top = (ink.top + ink.bottom - height) / 2;
       }
     }
-    popup.style.left = Math.max(6, Math.min(left, innerWidth - width - 6)) + 'px';
+    const pane = viewport(scrollParent(reply),reply);
+    popup.style.left = Math.max(pane.left+6, Math.min(left, pane.right - width - 6)) + 'px';
     popup.style.top = Math.max(6, Math.min(top, innerHeight - height - 6)) + 'px';
   }
 
@@ -170,6 +175,9 @@
       @media(max-width:720px){.main{padding-inline:5px;font-size:12px}.extra{display:none}}
       @media(max-width:480px){.short{display:none}}
       @media(min-width:481px){.tiny{display:none}}
+      :host([data-compact]) .main{padding-inline:5px;font-size:12px}
+      :host([data-compact]) .extra,:host([data-tiny]) .short{display:none}
+      :host([data-tiny]) .tiny{display:inline}
     `;
     const menu = document.createElement('div');
     menu.className = 'menu';
@@ -181,15 +189,21 @@
     root.append(sheet);
     let timer;
 
+    function positionStatus() {
+      const pane = viewport(scrollParent(reply),reply);
+      status.style.left = (pane.left+pane.right)/2+'px';
+      status.style.maxWidth = pane.width-24+'px';
+    }
     function notify(text) {
       if (!host.isConnected) return;
+      positionStatus();
       status.textContent = text;
       status.showPopover();
       clearTimeout(timer);
       timer = setTimeout(() => status.hidePopover(), 4200);
     }
 
-    async function copy(mode, target = reply, fitTables = true) {
+    async function copy(mode, target = reply) {
       if (!reply.isConnected || !isAnswer(reply)) return;
       if (busy) return notify(t('busy'));
       busy = true;
@@ -201,7 +215,7 @@
         const range = mode === 'tex' ? null : scope(reply);
         if (menu.matches(':popover-open')) menu.hidePopover();
         const mermaid = globalThis.RefinedChatGPTMermaid;
-        output = await convert(target, {mode, range, fitTables, readSource: mermaid?.read, loadPreviews: mermaid?.loadPreviews});
+        output = await convert(target, {mode, range, readSource: mermaid?.read, loadPreviews: mermaid?.loadPreviews});
         if (!reply.isConnected || !isAnswer(reply)) throw new CopyError(t('replyChanged'));
         const kind = await write(output);
         notify(report(output, kind));
@@ -252,18 +266,20 @@
     feishu.classList.add('feishu');
     const more = button(root, t('options'), () => {
       if (menu.matches(':popover-open')) return menu.hidePopover();
-      // 展开时再检查，兼顾流式回复中稍后出现的表格。
-      if (reply.querySelector('table')) menu.append(originalColumns);
-      else originalColumns.remove();
       menu.showPopover();
+      positionMenu();
+    });
+    function positionMenu() {
+      const pane = viewport(scrollParent(reply),reply);
+      menu.style.maxWidth = pane.width-24+'px';
       const anchor = more.getBoundingClientRect();
       const size = menu.getBoundingClientRect();
-      menu.style.left = Math.max(12, Math.min(anchor.right, innerWidth - 12) - size.width) + 'px';
+      menu.style.left = Math.max(pane.left+12, Math.min(anchor.right, pane.right-12) - size.width) + 'px';
       const above = anchor.top > size.height + 12 || anchor.top > innerHeight - anchor.bottom;
       more.classList.toggle('below', !above);
       const y = above ? anchor.top - size.height - 6 : anchor.bottom + 6;
       menu.style.top = Math.max(8, Math.min(y, innerHeight - size.height - 8)) + 'px';
-    });
+    }
     more.className = 'main options';
     more.setAttribute('aria-expanded', 'false');
     menu.addEventListener('toggle', () => more.setAttribute('aria-expanded', String(menu.matches(':popover-open'))));
@@ -279,7 +295,7 @@
       const detail = document.createElement('small');
       detail.textContent = t(mode + 'Detail');
       once.append(name, detail);
-      if (mode === 'editable') once.title = t('editableHint');
+      once.title = t(mode + 'Hint');
       const label = document.createElement('label');
       label.title = t('defaultHint', name);
       const check = document.createElement('input');
@@ -304,12 +320,6 @@
       row.append(label);
       menu.append(row);
     }
-    const originalColumns = document.createElement('div');
-    originalColumns.className = 'choice';
-    const original = button(originalColumns, t('originalColumns'), () => copy(defaultMode, reply, false));
-    const detail = document.createElement('small');
-    detail.textContent = t('originalColumnsDetail');
-    original.append(t('originalColumns'), detail);
     syncMode();
 
     const popup = document.createElement('div');
@@ -326,7 +336,15 @@
     root.append(menu, status, popup);
     const onHover = event => formulaHover(reply, popup, event);
     reply.addEventListener('pointerover', onHover);
-    return {host, syncMode, dispose() {
+    // 两栏共用同一个窗口宽度，按钮的文案长度取决于所在回答的实际宽度。
+    replyResize.observe(reply);
+    return {host, syncMode, fit(width) {
+      host.toggleAttribute('data-compact',width>0 && width<540);
+      host.toggleAttribute('data-tiny',width>0 && width<400);
+      if (menu.matches(':popover-open')) positionMenu();
+      if (status.matches(':popover-open')) positionStatus();
+    }, dispose() {
+      replyResize.unobserve(reply);
       clearTimeout(timer);
       reply.removeEventListener('pointerover', onHover);
       if (hover?.popup === popup) hover.close();
@@ -390,6 +408,7 @@
   const marker = [legacy, response, body, '[data-markdown-copy]', nativeAction, answerOutline?.selector].filter(Boolean).join(',');
   function relevant(record) {
     if (record.type === 'attributes') return true;
+    if (record.target.closest?.('[data-thread-floating-chat-actions]')) return true;
     for (const node of [...record.addedNodes, ...record.removedNodes]) {
       if (node.nodeType !== Node.ELEMENT_NODE) continue;
       if (node.matches('[data-refined-chatgpt-copy]')) {
@@ -408,7 +427,8 @@
     childList: true, subtree: true,
     attributeFilter: ['data-message-author-role','data-chatgpt-assistant-response','data-response-body',
       'data-talvt-turn-state','data-turn-key','data-virtualized-turn','data-turn','data-testid','data-markdown-copy',
-      'data-turn-response','data-final-response','data-markdown-animated','data-is-streaming','data-streaming']
+      'data-turn-response','data-final-response','data-markdown-animated','data-is-streaming','data-streaming',
+      'data-work-side-chat','data-tab-id','data-thread-floating-chat-actions','data-control-group','data-app-shell-active-page']
   });
   // 仅重建扩展自己的控件，保留页面原文、选区和用户选择的复制方式。
   let mountedLocale = i18n.locale;

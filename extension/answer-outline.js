@@ -1,9 +1,9 @@
-// 左侧只导航视口中的一条回答，不存储标题，也不向 ChatGPT 正文添加锚点。
+// 每栏只导航本栏视口中的一条回答，不存储标题，也不向 ChatGPT 正文添加锚点。
 (() => {
   'use strict';
   const {t} = globalThis.RefinedChatGPTI18n;
   const headings = 'h1,h2,h3,h4,h5,h6,[role="heading"][aria-level]';
-  const {assistant:selector,prompt,nonBody} = globalThis.RefinedChatGPTMessages;
+  const {assistant:selector,prompt,nonBody,threadNodes,viewport,sideChats,rightPane,sideChat} = globalThis.RefinedChatGPTMessages;
   const streaming = '[data-markdown-animated]:not([data-markdown-animated="false"]),.result-streaming,' +
     '[data-is-streaming="true"],[data-streaming="true"]';
   const outside = prompt + ',' + nonBody;
@@ -28,22 +28,52 @@
       !!(node.closest(streaming) || node.querySelector(streaming));
   }
 
-  let replies = [], refresh;
+  const actions = '[data-thread-floating-chat-actions]';
+  const fallbackInset = 8, fallbackSize = 40;
+  let refresh;
   globalThis.RefinedChatGPTAnswerOutline = Object.freeze({
-    selector,
-    update() {
-      const nodes = [...document.querySelectorAll(selector)].filter(node =>
-        !node.parentElement?.closest(selector) && !node.closest(outside));
-      const changed = nodes.length !== replies.length || nodes.some((node,i) => node !== replies[i]);
-      replies = nodes;
-      refresh?.(changed);
-    },
-    connect
+    selector:[selector,prompt,sideChat,actions].join(','),
+    update() { refresh?.(); },
+    connect,createOutline
   });
 
-  function connect({element,button,icon,scrollParent,inset,jumpHeading}) {
+  function connect(helpers,createSide) {
+    const main = createOutline(helpers);
+    const sides = new Map();
+    const isReply = node => !node.parentElement?.closest(selector) && !node.closest(outside);
+    const tabOf = chat => chat.closest('[data-tab-id]')?.dataset.tabId || '';
+    refresh = () => {
+      const chats = sideChats();
+      let alignTo;
+      for (const [chat,outline] of sides) {
+        if (chats.has(chat) && outline.tab === tabOf(chat)) continue;
+        outline.dispose();
+        sides.delete(chat);
+      }
+      for (const chat of chats) {
+        const pane = chat.closest('[data-app-shell-pane-content-viewport],[role="tabpanel"],'+rightPane) || chat;
+        const group = pane.querySelector(actions+' [data-control-group]');
+        // 侧聊即使没有小节标题，原生操作组仍然是同一行的视觉参照。
+        if (!alignTo && !chat.closest('[hidden],[inert],[aria-hidden="true"]') && chat.getClientRects().length) {
+          const native = group?.querySelector('button');
+          alignTo = native?.getClientRects().length ? native : chat;
+        }
+        const replies = [...chat.querySelectorAll(selector)].filter(isReply);
+        if (!sides.has(chat)) {
+          if (!replies.length && !chat.querySelector(prompt)) continue;
+          sides.set(chat,createSide(chat,tabOf(chat)));
+        }
+        sides.get(chat).update(replies,group);
+      }
+      main.update(threadNodes(selector).filter(isReply),alignTo);
+    };
+    refresh();
+    return main;
+  }
+
+  function createOutline({element,button,icon,scrollParent,inset,jumpHeading}, side = false) {
     const host = document.createElement('div');
-    host.setAttribute('data-refined-chatgpt-answer-outline','');
+    host.setAttribute(side ? 'data-refined-chatgpt-side-answer-outline' : 'data-refined-chatgpt-answer-outline','');
     const root = host.attachShadow({mode:'closed'});
     element('style',root).textContent = `
       :host{all:initial;position:fixed;z-index:40;direction:ltr;user-select:none;
@@ -62,7 +92,7 @@
         stroke-linecap:round;stroke-linejoin:round;flex:none}
       button{font:inherit;cursor:pointer;color:inherit;background:none;border:none;padding:0;border-radius:99px;
         display:flex;align-items:center;justify-content:center;touch-action:manipulation}
-      button:hover{background:var(--hover);color:var(--strong)}
+      button:not(.open):hover{background:var(--hover);color:var(--strong)}
       button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
       .collapse{order:2;margin-left:auto;width:28px;height:28px;color:var(--text)}
       .list{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;list-style:none;
@@ -75,12 +105,19 @@
       .item[aria-current]{color:var(--blue);background:color-mix(in srgb,var(--blue) 7%,transparent);font-weight:550}
       .item[aria-current]::before{content:'';position:absolute;left:1px;top:7px;bottom:7px;
         width:3px;border-radius:4px;background:currentColor}
-      .open{width:var(--size);height:32px;color:var(--text);background:var(--surface);border:1px solid var(--line);
-        box-shadow:0 2px 5px #00000009}
-      .open:hover{color:var(--blue)}
-      .open svg{max-width:80%}
+      .open{width:var(--size);height:var(--size);position:relative;flex:none;
+        color:light-dark(#0d0d0d,#f3f3f3);background:var(--surface);
+        box-shadow:0 0 0 1px light-dark(#0000000d,#ffffff24),0 4px 16px light-dark(#0000000d,#0003)}
+      .open::before{content:'';position:absolute;inset:2px;border-radius:inherit}
+      .open:is(:hover,[aria-expanded=true])::before{background:light-dark(#0000000d,#ffffff18)}
+      .open:active::before{background:light-dark(#00000018,#ffffff26)}
+      .open svg{width:20px;height:20px;max-width:80%;max-height:80%}
+      :host([data-grouped]){position:static;display:flex;flex:none;pointer-events:auto;color:inherit}
+      :host([data-grouped]) .open{color:inherit;background:transparent;box-shadow:none}
+      :host([data-grouped]) .open::before{inset:0}
       .popup{position:absolute;top:0;left:0;padding:12px 8px;background:var(--surface);
         border:1px solid var(--line);border-radius:20px;box-shadow:0 5px 24px #0002}
+      .popup.side{top:calc(100% + 8px);left:auto;right:var(--dock-gap);text-align:left}
       nav[aria-busy=true] header::after{content:'';order:1;width:5px;height:5px;border-radius:50%;background:var(--blue)}
       @keyframes appear{from{opacity:0}to{opacity:1}}
       @keyframes breathe{from{opacity:.3}to{opacity:1}}
@@ -93,32 +130,34 @@
       }
       @media print{:host{display:none}}
     `;
-    const open = button(root,'open',() => toggle(true),'answerOutline');
+    const open = button(root,'open',() => toggle(panel.hidden),'answerOutline');
     const panel = element('nav',root);
+    panel.classList.toggle('side',side);
     panel.id = 'answer-outline';
     open.setAttribute('aria-controls',panel.id);
     const header = element('header',panel);
     icon(header,'answerOutline');
     const title = element('span',header);
-    const collapse = button(header,'collapse',() => toggle(false),'collapseAnswer');
+    const collapse = button(header,'collapse',() => toggle(false),side ? 'closeOutline' : 'collapseAnswer');
     const list = element('ol',panel,'list');
     const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');
     const words = new Intl.Segmenter(undefined,{granularity:'word'});
-    let reply, container, current, landed, frame, layout, dirty = true;
+    let replies = [], group, reply, container, current, landed, frame, layout, dirty = true;
     // 首次由可用宽度决定，手动展开或收起后沿用用户的选择。
     let rows = [], folded = null, narrow = false;
 
     function localize() {
       title.textContent = t('answerOutline');
       panel.setAttribute('aria-label',title.textContent);
-      open.setAttribute('aria-label',open.title = t('showAnswerOutline'));
+      open.setAttribute('aria-label',open.title = t(panel.hidden ? 'showAnswerOutline' : 'hideAnswerOutline'));
       collapse.setAttribute('aria-label',collapse.title = t('hideAnswerOutline'));
     }
     function display() {
       panel.hidden = folded ?? narrow;
       panel.classList.toggle('popup',narrow);
-      open.hidden = !panel.hidden;
+      open.hidden = !side && !panel.hidden;
       open.setAttribute('aria-expanded',String(!panel.hidden));
+      localize();
       if (!panel.hidden) reveal();
     }
     function toggle(show) {
@@ -127,8 +166,8 @@
       display();
       if (focus) (show ? current?.button || collapse : open).focus({preventScroll:true});
     }
-    panel.addEventListener('keydown',e => {
-      if (e.key === 'Escape' && !e.isComposing) {
+    root.addEventListener('keydown',e => {
+      if (e.key === 'Escape' && !e.isComposing && !panel.hidden) {
         toggle(false);
         e.stopPropagation();
       }
@@ -142,13 +181,35 @@
       rows[index]?.button.focus();
     });
 
+    let motion;
     async function jump(node) {
       if (!container || !reply?.contains(node)) return;
       const target = reply;
       // 最初只有一行的回答可能刚刚撑开了内层滚动区。
       container = scrollParent(node);
-      if (await jumpHeading(node,container) && container && replies.includes(target) && target.contains(node)) {
-        landed = {reply:target,node,top:container.scrollTop};
+      const scroller = container;
+      if (side && scroller === document.scrollingElement) return;
+      const job = side ? new AbortController() : null;
+      let clearance = 0;
+      if (job) {
+        motion?.abort();
+        motion = job;
+        // 测量标题文字而非占满整行的标题块。只有会被目录挡住时才向下让位。
+        const text = new Range();
+        text.selectNodeContents(node);
+        const menu = panel.getBoundingClientRect();
+        if (text.getBoundingClientRect().right > menu.left-8) {
+          clearance = menu.bottom - scroller.getBoundingClientRect().top + 12;
+        }
+        for (const type of ['wheel','touchstart','pointerdown','keydown']) {
+          scroller.addEventListener(type,() => job.abort(),{capture:true,passive:true,signal:job.signal});
+        }
+      }
+      const reached = await jumpHeading(node,scroller,job?.signal,clearance);
+      job?.abort();
+      if (job === motion) motion = null;
+      if (reached && container === scroller && replies.includes(target) && target.contains(node)) {
+        landed = {reply:target,node,top:scroller.scrollTop};
         schedule();
       }
     }
@@ -237,19 +298,57 @@
       reveal();
     }
 
+    // 标题列表和逐轮跳转可以同时显示。为靠右的跳转按钮和摘记数量留出一列。
+    function placeSide(bounds) {
+      const {width,right,top,bottom} = bounds;
+      const native = group?.querySelector('button')?.getBoundingClientRect();
+      const grouped = !!native?.height && !!native.width;
+      const anchor = grouped ? group.getBoundingClientRect() : null;
+      const size = grouped ? native.height : fallbackSize;
+      const available = bottom - (anchor?.bottom ?? top + fallbackInset + size) - 20;
+      const height = Math.floor(Math.min(available,(bottom-top)/2));
+      if (width < 180 || height < 96) return false;
+      const parent = grouped ? group : document.body;
+      const gap = Math.max(0,54 - (anchor ? right - anchor.right : 8));
+      const key = [right,top,width,height,size,grouped,gap].join();
+      if (layout !== key || host.parentNode !== parent) {
+        layout = key;
+        narrow = true;
+        host.toggleAttribute('data-grouped',grouped);
+        host.style.left = grouped ? '' : right-size-8+'px';
+        host.style.top = grouped ? '' : top+fallbackInset+'px';
+        host.style.setProperty('--size',size+'px');
+        host.style.setProperty('--height',height+'px');
+        const panelWidth = Math.min(302,width-16-gap);
+        host.style.setProperty('--dock-gap',gap+'px');
+        host.style.setProperty('--width',panelWidth+'px');
+        host.style.setProperty('--step',Math.floor(panelWidth/16)+'px');
+        if (host.parentNode !== parent) {
+          if (grouped) parent.prepend(host);
+          else parent.append(host);
+        }
+        display();
+      }
+      return true;
+    }
+
     // 根据原生侧栏与正文之间的空白选择布局，窄屏展开时覆盖在正文上方。
     function place(bounds, top, bottom, live) {
-      const main = reply.closest('main')?.getBoundingClientRect();
-      const left = Math.max(0,bounds.left,main && main.right >= innerWidth-20 ? main.left : 0);
+      if (side) return placeSide(bounds);
+      const left = bounds.left;
       const text = reply.querySelector('[data-markdown-text-style],.markdown') || reply;
       const edge = Math.max(text.getBoundingClientRect().left,reply.getBoundingClientRect().left);
       const gap = Math.max(folded === null && !live ? 0 : 16,Math.floor(edge-left));
-      const y = top + Math.min(84,(bottom-top)*.13);
+      const size = Math.min(40,gap-2);
+      const anchor = group?.getBoundingClientRect();
+      const middle = anchor?.height && anchor.top + (group.matches('button') ?
+        anchor.height / 2 : fallbackInset + fallbackSize / 2);
+      const y = middle && middle >= top && middle <= bottom - 120 ?
+        Math.max(top,middle - size / 2) : top + Math.min(84,(bottom-top)*.13);
       const height = Math.floor(bottom-y-24);
-      if (gap < 16 || height < 96) return false;
+      if (gap < 16 || height < 96 || bounds.width < 180) return false;
       const compact = gap < 196;
-      const size = Math.min(32,gap-2);
-      const width = compact ? Math.min(302,bounds.width-16,innerWidth-left-24) : Math.min(320,gap-32);
+      const width = compact ? Math.min(302,bounds.right-left-24) : Math.min(320,gap-32);
       const x = compact ? left + Math.min(12,(gap-size)/2) : edge-width-20;
       const key = [x,y,height,width,size,compact].join();
       if (layout !== key) {
@@ -300,9 +399,8 @@
         host.remove();
         return;
       }
-      const bounds = container === document.scrollingElement
-        ? {top:0,bottom:innerHeight,left:0,width:innerWidth} : container.getBoundingClientRect();
-      const top = Math.max(0,bounds.top), bottom = Math.min(innerHeight,bounds.bottom);
+      const bounds = viewport(container,replies[0]);
+      const {top,bottom} = bounds;
       // 用同一条阅读线判定回答和小节，避免最后一节很短时提前切到下一轮。
       const line = top + inset(container) + 8;
       const remaining = container.scrollHeight - container.clientHeight - container.scrollTop;
@@ -314,7 +412,8 @@
         // 生成时的外层可能是 display:contents，本身没有布局框。
         let box = node.getBoundingClientRect();
         if (!box.width) box = node.querySelector('[data-markdown-text-style],.markdown,[data-response-body]')?.getBoundingClientRect() || box;
-        if (!box.width || box.bottom <= top || box.top >= bottom || node.closest('[inert],[hidden],[aria-hidden="true"]')) continue;
+        if (!box.width || box.bottom <= top || box.top >= bottom || box.left >= bounds.right || box.right <= bounds.left ||
+            node.closest('[inert],[hidden],[aria-hidden="true"]')) continue;
         previous = node;
         if (!active && box.bottom >= line) active = node;
         if (active && !bottomVisible) break;
@@ -358,33 +457,48 @@
       if (replies.length) container = scrollParent(replies[0]);
       schedule();
     });
-    refresh = (changed = true) => {
-      if (!changed) return schedule();
+    function update(nodes,actions) {
+      const changed = nodes.length !== replies.length || nodes.some((node,i) => node !== replies[i]);
+      replies = nodes;
+      const next = replies.length ? scrollParent(replies[0]) : null;
+      if (!changed && next === container && actions === group) return schedule();
       resize.disconnect();
-      landed = null;
-      container = replies.length ? scrollParent(replies[0]) : null;
-      if (container) resize.observe(container);
+      if (changed || next !== container) landed = null;
+      group = actions;
+      container = next;
+      if (group) resize.observe(group);
+      if (container) resize.observe(viewport(container,replies[0]).region);
       for (const node of replies) {
         resize.observe(node);
         // display:contents 自身不会发出尺寸变化，观察包含正文的布局框。
         if (!node.getClientRects().length && node.parentElement) resize.observe(node.parentElement);
       }
       schedule();
-    };
+    }
+    const listeners = new AbortController();
+    const {signal} = listeners;
     window.addEventListener('scroll',e => {
       if (e.target === container || e.target === document) schedule();
-    },{capture:true,passive:true});
-    window.addEventListener('resize',schedule);
-    window.addEventListener('languagechange',localize);
+    },{capture:true,passive:true,signal});
+    window.addEventListener('resize',schedule,{signal});
+    window.addEventListener('languagechange',localize,{signal});
     localize();
-    refresh();
     // 末屏多条提问可能共享一个滚动位置，优先保留右侧明确跳转到的回答。
-    return (prompt,nextPrompt) => {
+    function follow(prompt,nextPrompt) {
       const node = prompt && replies.find(node =>
         (prompt.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) &&
         (!nextPrompt || (nextPrompt.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING)));
       landed = node && container ? {reply:node,top:container.scrollTop} : null;
       schedule();
-    };
+    }
+    function dispose() {
+      motion?.abort();
+      listeners.abort();
+      resize.disconnect();
+      changes.disconnect();
+      cancelAnimationFrame(frame);
+      host.remove();
+    }
+    return {update,follow,dispose};
   }
 })();

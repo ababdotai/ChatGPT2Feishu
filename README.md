@@ -6,7 +6,7 @@
   Find a prompt, jump to a section and mark what matters. Copy a passage or a full reply to Markdown or Feishu.</p>
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>　
-  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.6.0/Refined-ChatGPT-v0.6.0.zip">Download for Chrome v0.6.0</a> ·
+  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.7.0/Refined-ChatGPT-v0.7.0.zip">Download for Chrome v0.7.0</a> ·
   <a href="#installation">Installation</a> ·
   <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/latest">Release notes</a>
 </p>
@@ -20,6 +20,8 @@
 Eight turns in, you want to revisit why the median was a better fit. Hover over the list icon or turn counter on the right to open the [chat outline](docs/screenshots/outline-en.png). Search for **median** and click the third prompt, or use the arrows to move one turn at a time.
 
 The **answer outline** on the left follows the current reply. Click **1.25 or 1.78 seconds?** to jump straight to the conclusion. The outline highlights each section as you scroll. When space is tight, click the outline icon to expand it. It stays open as you click in the chat or jump between sections. Click the double chevron to collapse it.
+
+**Side chats** have their own navigation. Click the list icon next to **…** to jump to a heading. Use the arrows on the right edge to move between prompts, or hover over the counter to search them. After saving text or a diagram, click the bookmark below the counter to see your excerpts and jump back to the source. Your place in the main chat stays the same.
 
 **Jump back while ChatGPT is still writing.** New headings fade into the outline as they appear in the reply. You can revisit section one while ChatGPT writes section three. If the finished reply has no headings, the outline disappears.
 
@@ -36,7 +38,7 @@ The **answer outline** on the left follows the current reply. Click **1.25 or 1.
 
 Choose **Fast** or **Smooth** jumps in **Outline settings**. Width and jump preferences apply across chats. You can pause or clear the cache for just the current chat.
 
-## Highlight a passage and keep its context
+## Save passages and diagrams by prompt
 
 Select text in a prompt or reply and click **Save excerpt** for a pale green highlight. You can save a passage while the reply is still streaming. The button appears first in ChatGPT’s selection menu or next to the selected text if the menu is absent.
 
@@ -45,6 +47,8 @@ Hover over the button to choose a highlight, underline, wavy underline or strike
 <img src="docs/screenshots/excerpts-en.png" width="100%" alt="The selection toolbar offers four styles and five colors. The panel groups five saved passages by prompt, retaining their colors and marks.">
 
 Hover over the **bookmark** to search by prompt or passage. Click a heading to revisit the question, or click an excerpt to jump to the exact phrase. It briefly lights up so you can find it on the page.
+
+Want to keep a flowchart? Click the **bookmark** beside **…** in the diagram toolbar or in the top right of a generated image. It turns blue when saved. Click it again to remove the excerpt. In **Excerpts**, search for a diagram label or image description and click the thumbnail or caption to jump back to the original.
 
 Long excerpts show the first 60 characters followed by an ellipsis. Hover over a shortened excerpt to read the full passage in a scrollable pop-up. Click either the excerpt or the pop-up to jump to the original text. In **Outline settings → Excerpt preview**, choose a different limit or show the full text. Search checks the entire passage and shows the words around the match.
 
@@ -62,7 +66,7 @@ Click the **A** beside an excerpt to change its style. [Select the same passage 
 
 <p align="center">
   <img src="docs/screenshots/formula-en.png" width="49%" alt="Hover over an equation to copy its TeX">
-  <img src="docs/screenshots/formats-en.png" width="49%" alt="Choose images or diagram source and set the default in the Feishu menu">
+  <img src="docs/screenshots/formats-en.png" width="49%" alt="Choose images or code for equations and diagrams and set a default in the Feishu menu">
 </p>
 
 **For a document**, wait for the reply to finish and use the buttons below it. Select a passage within that reply first to copy just that part.
@@ -70,12 +74,12 @@ Click the **A** beside an excerpt to change its style. [Select the same passage 
 | Destination | Click | What you get |
 | --- | --- | --- |
 | Notes or a code repository | **Copy as Markdown** | Headings, lists, tables, fenced code, and available TeX and Mermaid source |
-| Feishu Docs, for editing | **Copy to Feishu** | Rich text and indented code, with equation and diagram source preferred by default |
-| Feishu Docs, for appearance | **Up arrow → Copy with images** | Display equations and diagrams as images where possible. Their contents are not editable. |
+| Feishu Docs, for editing | **Copy to Feishu** (initially **Equations and diagrams as code**) | Rich text, indented code and editable source for equations and diagrams when available. |
+| Feishu Docs, for appearance | **Up arrow → Equations and diagrams as images** | Display equations and diagrams as images where possible. Their contents are not editable. |
 
 In the **Feishu copy menu**, click the option text to use it once or check the box to make it the default. Copying a full reply may briefly open a Mermaid diagram’s source view, then restore the preview. Feishu decides how to interpret pasted content. Native equation and diagram editing remains unverified.
 
-In long replies, **Copy with images** may briefly scroll to load Mermaid previews, then return to your reading position. Scrolling manually stops this process. If a diagram can’t be copied as an image, its source or a notice stays in its place.
+In long replies, **Equations and diagrams as images** may briefly scroll to load Mermaid previews, then return to your reading position. Scrolling manually stops this process. If a diagram can’t be copied as an image, its source or a notice stays in its place.
 
 <details>
 <summary>Preview the copied rich text and Mermaid source</summary>
@@ -88,17 +92,17 @@ The local demo shows what the extension copies. Feishu may format it differently
 
 ## Installation
 
-1. Download [Refined-ChatGPT-v0.6.0.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.6.0/Refined-ChatGPT-v0.6.0.zip) and extract it.
+1. Download [Refined-ChatGPT-v0.7.0.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.7.0/Refined-ChatGPT-v0.7.0.zip) and extract it.
 2. Open `chrome://extensions`, turn on **Developer mode**, select **Load unpacked**, and choose the folder containing `manifest.json`.
 3. Refresh ChatGPT and open a conversation. Controls follow Chrome’s interface language, using Simplified Chinese for Chinese locales and English otherwise. Light and dark themes are supported.
 
-**Try it offline.** Extract the [source ZIP](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.6.0.zip) and open [tests/outline.html](tests/outline.html) in Chrome for navigation and highlighting, or [tests/index.html](tests/index.html) to preview copied content. The demo leaves your system clipboard untouched.
+**Try it offline.** Extract the [source ZIP](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.7.0.zip) and open [tests/outline.html](tests/outline.html) in Chrome for navigation and highlighting, or [tests/index.html](tests/index.html) to preview copied content. The demo leaves your system clipboard untouched.
 
 ## Privacy and local data
 
 The extension runs only on `chatgpt.com` and `chat.openai.com`. It processes content locally. It requires no API key, never uploads conversations or reads your clipboard, and leaves normal copy shortcuts alone.
 
-For regular chats, the extension caches prompt previews and their locations in your browser profile by default. It saves excerpts only when you mark text. In temporary chats, Incognito windows and pages without a chat ID, the outline and excerpts last only for the current page.
+For regular chats, the extension caches prompt previews and their locations in your browser profile by default. Only items you choose to save appear in Excerpts. For images, the extension stores a location, a short caption and an optional thumbnail locally. It keeps neither the original file nor its temporary URL. If the browser cannot create a thumbnail, you can still click the caption to jump back. In temporary chats, Incognito windows and pages without a chat ID, the outline and excerpts last only for the current page.
 
 **Deleting a chat online leaves local records in place.** To clear both, remove your excerpts first, then choose **Clear and turn off for this chat** in outline settings. Clearing the outline alone leaves your excerpts intact.
 

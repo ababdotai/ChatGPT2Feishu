@@ -8,5 +8,86 @@
   const nonBody = '[data-turn-section^="recap"],[data-turn-section="disclosure"],[data-turn-recap],' +
     '[data-turn-response="reasoning"],[data-turn-response="analysis"],[data-turn-response="tool"],' +
     '[contenteditable]:not([contenteditable="false"]),[role="textbox"]';
-  globalThis.RefinedChatGPTMessages = Object.freeze({prompt,assistant,nonBody});
+  // 侧边聊天也有完整的提问、回答和虚拟轮次，有时甚至和主聊天共用 main。
+  // 主栏排除辅助面板。侧聊的两种目录、选区和图表只查找本栏时间线。
+  const timeline = '[data-mcp-app-scroll-host],[data-app-action-timeline-scroll],.thread-scroll-container';
+  const sideChat = '[data-work-side-chat]';
+  const rightPane = '[data-app-shell-right-panel],aside[data-app-shell-focus-area="right-panel"]';
+  const auxiliary = 'aside,nav,dialog,[role="complementary"],' + rightPane + ',' + sideChat;
+  const message = ':is(' + prompt + ',' + assistant + ',[data-virtualized-turn]):not(:is(' + auxiliary + ') *)';
+  const activePage = () => document.querySelector('[data-app-shell-active-page="true"]') || document;
+  function primaryThread() {
+    const page = activePage();
+    const main = page.querySelector('[data-app-shell-main-pane]') || page.querySelector('main') || page;
+    if (main.matches?.(timeline)) return main;
+    const thread = [...main.querySelectorAll(timeline)].find(node => !node.closest(auxiliary));
+    if (thread) return thread;
+    // 旧版没有专用标记。以同一条消息确定两种目录的范围，避免各自选中不同的栏。
+    const first = main.querySelector(message);
+    const container = first && scrollParent(first);
+    return container && main.contains(container) ? container : main;
+  }
+
+  function inThread(node,thread = primaryThread()) {
+    return thread.contains(node) && !node.closest(auxiliary);
+  }
+
+  function threadNodes(selector) {
+    const thread = primaryThread();
+    return [...thread.querySelectorAll(selector)].filter(node => inThread(node,thread));
+  }
+
+  // 原生按钮组与侧聊的滚动区同属一个面板，通常不在滚动区内。
+  function sideChats() {
+    const page = activePage();
+    const chats = new Set(page.querySelectorAll(sideChat));
+    for (const pane of page.querySelectorAll(rightPane)) {
+      if (!pane.querySelector(sideChat+','+rightPane) && pane.querySelector(timeline)) chats.add(pane);
+    }
+    return chats;
+  }
+
+  function sideThread(chat) {
+    const thread = () => chat.querySelector(timeline) || chat;
+    return {
+      inThread:node => thread().contains(node),
+      threadNodes:selector => [...thread().querySelectorAll(selector)],
+      scrollParent(node) {
+        const parent = scrollParent(node);
+        // 侧聊尚未撑出滚动条时，绝不能回退到整页或主栏。
+        return chat.contains(parent) ? parent : thread();
+      }
+    };
+  }
+
+  // 短回答还没撑出滚动条时也要保留分栏的边界。普通居中排版的 main 仍可用整页留白。
+  function scrollParent(node) {
+    let short;
+    for (let el = node.parentElement; el && el !== document.body; el = el.parentElement) {
+      if (el.matches(timeline)) return el;
+      if (!/auto|scroll|overlay/.test(getComputedStyle(el).overflowY)) continue;
+      if (el.scrollHeight > el.clientHeight) return el;
+      short = el;
+    }
+    const page = document.scrollingElement;
+    return short && page.scrollHeight <= page.clientHeight ? short : page;
+  }
+
+  function viewport(container,node) {
+    const page = container === document.scrollingElement;
+    // 旧版也可能由整页负责纵向滚动，横向边界仍取所在栏。居中的正文保留两侧留白。
+    const region = page && node?.closest('main,aside,[role="complementary"],[data-app-shell-main-pane]') || container;
+    const box = region.getBoundingClientRect();
+    const start = box.left + region.clientLeft;
+    let left = Math.max(0,start), right = Math.min(innerWidth,start + region.clientWidth);
+    if (page && region.matches('main') && Math.abs(left+right-container.clientWidth)<2) {
+      left = 0;
+      right = container.clientWidth;
+    }
+    return {region,left,right,width:Math.max(0,right-left),
+      top:page ? 0 : Math.max(0,box.top),bottom:page ? innerHeight : Math.min(innerHeight,box.bottom)};
+  }
+  globalThis.RefinedChatGPTMessages = Object.freeze({
+    prompt,assistant,nonBody,threadNodes,inThread,scrollParent,viewport,sideChats,rightPane,sideChat,sideThread
+  });
 })();

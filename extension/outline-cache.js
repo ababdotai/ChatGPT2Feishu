@@ -3,9 +3,14 @@
   'use strict';
   const storage = globalThis.chrome?.storage;
   const limit = 160;
-  function keyFor(url) {
+  function keyFor(url,sideTab) {
     if (!storage?.local || chrome.extension?.inIncognitoContext ||
         new URLSearchParams(url.search).get('temporary-chat') === 'true') return null;
+    // 侧聊沿用主栏 URL。只有明确的会话标识才持久化，普通面板编号不能作为话题键。
+    if (sideTab !== undefined) {
+      const id = sideTab.match(/^sidechat:(?:[\w-]+:)*([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i)?.[1];
+      return id ? 'outline:v1:side:' + id : null;
+    }
     const id = url.pathname.match(/\/c\/([\w-]+)\/?$/)?.[1];
     return id ? 'outline:v1:' + id : null;
   }

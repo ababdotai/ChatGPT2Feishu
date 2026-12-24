@@ -6,7 +6,7 @@
   const storage = globalThis.chrome?.storage;
   const logoURL = globalThis.chrome?.runtime?.getURL?.('icons/icon-48.png') ||
     (document.location.protocol === 'file:' ? '../extension/icons/icon-48.png' : '');
-  const {prompt,assistant,nonBody} = globalThis.RefinedChatGPTMessages;
+  const {prompt,assistant,nonBody,viewport} = globalThis.RefinedChatGPTMessages;
   const skip = nonBody + ',input,textarea,button,[role="button"],[role="toolbar"],nav,dialog,[hidden],[inert],' +
     '[aria-hidden="true"],.sr-only,.hidden,script,style,[data-refined-chatgpt-copy],[data-selection-popup]';
   const compact = text => text.replace(/\s/g,'');
@@ -25,7 +25,7 @@
     while (walker.nextNode()) yield walker.currentNode;
   }
 
-  function selection() {
+  function readSelection(inThread) {
     const sel = getSelection();
     if (sel?.rangeCount !== 1 || sel.isCollapsed) return;
     const raw = sel.getRangeAt(0);
@@ -49,6 +49,7 @@
         root = start.closest(selector);
         if (!root) return;
         while (root.parentElement?.closest(selector)) root = root.parentElement.closest(selector);
+        if (!inThread(root)) return;
         range.setStart(node,from + part.length - part.trimStart().length);
       }
       if (!root.contains(node)) return;
@@ -90,18 +91,18 @@
 
   // 新版原生选区菜单有专用标记，不依赖语言、按钮数或是否提供侧边聊天。
   // 旧版才匹配操作名，且必须处于选区附近的浮层，避免误改普通按钮。
-  function nativeAction(rect) {
-    return findAction(document.querySelectorAll(popup + ' :is(' + controls + '),[data-selection-shortcut]'),rect,true)
-      || findAction(document.querySelectorAll(controls),rect,false);
+  function nativeAction(rect,clip) {
+    return findAction(document.querySelectorAll(popup + ' :is(' + controls + '),[data-selection-shortcut]'),rect,clip,true)
+      || findAction(document.querySelectorAll(controls),rect,clip,false);
   }
-  function findAction(candidates,rect,marked) {
+  function findAction(candidates,rect,clip,marked) {
     for (const el of candidates) {
       if (el.hasAttribute('data-refined-chatgpt-excerpt')) continue;
       if (!marked && ![el.getAttribute('aria-label'),el.title,el.textContent].some(label => label && menuLabel.test(label.trim()))) continue;
       if (el.closest('nav,[hidden],[inert],[aria-hidden="true"],[data-refined-chatgpt-copy]') ||
           !el.checkVisibility({visibilityProperty:true})) continue;
       const box = el.getBoundingClientRect();
-      if (!box.width || !box.height || box.bottom <= 0 || box.top >= innerHeight ||
+      if (!box.width || !box.height || box.bottom <= 0 || box.top >= innerHeight || box.right <= clip.left || box.left >= clip.right ||
           box.bottom < rect.top - 100 || box.top > rect.bottom + 100) continue;
       let group = el.closest(popup);
       if (!group) {
@@ -121,8 +122,26 @@
     }
   }
 
-  globalThis.RefinedChatGPTExcerpts = function({turnInfo,scrollParent,origin,chapterFor,changed}) {
-    let session, action, caption, menuUid, palette, paletteBar, timer, feedbackTimer, hideTimer, selecting = false;
+  // CSS.highlights 是全页共享的。同色摘记放在同一个 Highlight，按栏移除自己的 Range。
+  function addMark(name,range,priority = 0) {
+    let mark = CSS.highlights.get(name);
+    if (!mark) {
+      mark = new Highlight();
+      mark.priority = priority;
+      CSS.highlights.set(name,mark);
+    }
+    mark.add(range);
+    return () => {
+      mark.delete(range);
+      if (!mark.size && CSS.highlights.get(name) === mark) CSS.highlights.delete(name);
+    };
+  }
+
+  globalThis.RefinedChatGPTExcerpts = function({turnInfo,scrollParent,origin,chapterFor,changed,icon,threadNodes,inThread,scope,signal}) {
+    const selection = () => readSelection(inThread);
+    const figures = globalThis.RefinedChatGPTFigures({identity,scrollParent,origin,chapterFor,icon,current:()=>session,write,remove,
+      threadNodes,scope,signal});
+    let session, action, caption, arrow, menuUid, palette, paletteBar, timer, feedbackTimer, hideTimer, selecting = false;
     let tracked, menuFrame;
     const layout = new ResizeObserver(scheduleMenu);
     const observer = new MutationObserver(records => {
@@ -165,10 +184,11 @@
         if (session === current && !current.revision) changed([],'excerptReadError');
       });
     }
-    storage?.onChanged.addListener((changes, area) => {
+    function onChanged(changes, area) {
       const key = session?.key;
       if (area === 'local' && key && changes[key]) receive(changes[key].newValue);
-    });
+    }
+    storage?.onChanged.addListener(onChanged);
 
     // 选完线型紧接着点颜色时，第二次修改要基于第一次写入的结果。
     function write(transform) {
@@ -220,7 +240,7 @@
       return {id,hint,answer,offset,top,text,chapter:chapterFor(root)};
     }
     function samePassage({id,hint,answer,offset,top,text},other) {
-      return other.answer === answer && other.text === text && other.offset === offset &&
+      return !other.kind && other.answer === answer && other.text === text && other.offset === offset &&
         (id && other.id ? other.id === id : hint && other.hint ? hint === other.hint : Math.abs(other.top - top) < 6);
     }
     // 以当前绘制的原文位置为准。只重选整段才可删除，同文的另一处或局部选区仍可新建。
@@ -230,7 +250,7 @@
       const needle = compact(text);
       let offset;
       return session.rows.find(row => {
-        if (row.answer !== answer || compact(row.text) !== needle) return false;
+        if (row.kind || row.answer !== answer || compact(row.text) !== needle) return false;
         const match = visible.get(row.uid);
         if (!match) return samePassage(selectedRow(selected),row);
         if (match.root !== root || match.range.collapsed) return false;
@@ -299,6 +319,31 @@
         if (palette && document.activeElement !== palette) hidePalette();
       },300);
     }
+    function paletteHost(bar) {
+      bar.classList.add('floating');
+      const host = document.createElement('div');
+      host.lang = action.lang;
+      host.style.cssText = 'position:fixed;inset:auto;margin:0;padding:0;border:0;background:transparent;overflow:visible;width:max-content';
+      const style = document.createElement('style');
+      style.textContent = ink.css;
+      host.attachShadow({mode:'closed'}).append(style,bar);
+      return host;
+    }
+    // 首次悬停前也要知道工具条会不会换行。按视口宽度复用实测高度，滚动时无需再建工具条。
+    let measuredWidth, measuredHeight;
+    function paletteHeight(width) {
+      if (measuredWidth !== width) {
+        const bar = ink.picker();
+        bar.style.maxWidth = width-16+'px';
+        const probe = paletteHost(bar);
+        probe.style.visibility = 'hidden';
+        document.body.append(probe);
+        measuredHeight = probe.getBoundingClientRect().height;
+        measuredWidth = width;
+        probe.remove();
+      }
+      return measuredHeight;
+    }
     function openPalette(keyboard = false) {
       clearTimeout(hideTimer);
       if (!action?.isConnected) return;
@@ -310,16 +355,9 @@
       if (!selected || session?.path !== location.pathname) return;
       const saved = selectedExcerpt(selected);
       const bar = paletteBar = ink.picker(saved,save);
-      bar.classList.add('floating');
-      palette = document.createElement('div');
+      palette = paletteHost(bar);
       palette.setAttribute('data-refined-chatgpt-palette','');
-      palette.lang = action.lang;
       palette.popover = 'manual';
-      palette.style.cssText = 'position:fixed;inset:auto;margin:0;padding:0;border:0;background:transparent;overflow:visible;width:max-content';
-      const shadow = palette.attachShadow({mode:'closed'});
-      const style = document.createElement('style');
-      style.textContent = ink.css;
-      shadow.append(style,bar);
       palette.addEventListener('pointerenter',() => clearTimeout(hideTimer));
       palette.addEventListener('pointerleave',leavePalette);
       document.body.append(palette);
@@ -328,15 +366,22 @@
       positionPalette(selected.range.getBoundingClientRect());
       if (keyboard) bar.querySelector('[aria-pressed=true]').focus({preventScroll:true});
     }
-    function positionPalette(bounds) {
+    function positionPalette(bounds,clip = viewport(scrollParent(tracked.root),tracked.root)) {
       const rect = action.getBoundingClientRect();
-      const {width,height} = palette.getBoundingClientRect();
+      if (palette) paletteBar.style.maxWidth = clip.width-16+'px';
+      const size = palette?.getBoundingClientRect();
+      const height = size?.height ?? paletteHeight(clip.width);
       const above = rect.top - height - 7, below = rect.bottom + 7;
       const upwards = rect.top < bounds.top;
       const y = upwards && above >= 6 ? above : !upwards && below + height <= innerHeight - 6 ? below :
         upwards ? Math.min(bounds.bottom + 7,innerHeight - height - 6) : Math.max(6,bounds.top - height - 7);
-      palette.style.left = Math.max(8,Math.min(rect.left,innerWidth - width - 8))+'px';
-      palette.style.top = Math.max(6,y)+'px';
+      // 按最终落点指示方向，靠近视口边缘时面板可能翻到选区另一侧。
+      const top = Math.max(6,y);
+      const up = top + height / 2 < rect.top + rect.height / 2;
+      arrow.style.transform = up ? 'rotate(45deg)' : 'rotate(225deg)';
+      if (!palette) return;
+      palette.style.left = Math.max(clip.left+8,Math.min(rect.left,clip.right - size.width - 8))+'px';
+      palette.style.top = top+'px';
     }
     function dismiss() {
       tracked = null;
@@ -367,8 +412,8 @@
         action.append(logo);
       }
       caption = document.createElement('span');
-      const arrow = document.createElement('span');
-      arrow.style.cssText = 'display:inline-block;width:6px;height:6px;margin:0 3px 0 7px;border:solid currentColor;border-width:1.4px 0 0 1.4px;transform:rotate(45deg);opacity:.7';
+      arrow = document.createElement('span');
+      arrow.style.cssText = 'display:inline-block;width:6px;height:6px;margin:0 3px 0 7px;border:solid currentColor;border-width:1.4px 0 0 1.4px;opacity:.7';
       arrow.setAttribute('aria-hidden','true');
       action.append(caption,arrow);
       action.title = t('excerptStyle');
@@ -438,23 +483,22 @@
       if (!tracked?.root.isConnected || tracked.range.collapsed || !session || session.path !== location.pathname) return dismiss();
       const rect = tracked.range.getBoundingClientRect();
       const container = scrollParent(tracked.root);
-      const clip = container === document.scrollingElement ? {top:0,bottom:innerHeight} : container.getBoundingClientRect();
-      if (rect.bottom <= Math.max(0,clip.top) || rect.top >= Math.min(innerHeight,clip.bottom) ||
-          rect.right <= 0 || rect.left >= innerWidth) {
+      const clip = viewport(container,tracked.root);
+      if (rect.bottom <= clip.top || rect.top >= clip.bottom || rect.right <= clip.left || rect.left >= clip.right) {
         hidePalette();
         action?.remove();
         return;
       }
-      const native = nativeAction(rect);
+      const native = nativeAction(rect,clip);
       if (!native && timer && !action) return;
       if (!action) createAction(tracked);
       attachAction(native);
       if (!native) {
         const {width,height} = action.getBoundingClientRect();
-        action.style.left = Math.max(6,Math.min(rect.left,innerWidth-width-6)) + 'px';
+        action.style.left = Math.max(clip.left+6,Math.min(rect.left,clip.right-width-6)) + 'px';
         action.style.top = Math.max(6,rect.top > height+8 ? rect.top-height-6 : Math.min(innerHeight-height-6,rect.bottom+6)) + 'px';
       }
-      if (palette) positionPalette(rect);
+      positionPalette(rect,clip);
     }
     function scheduleMenu() {
       if (tracked && !menuFrame) menuFrame = requestAnimationFrame(showMenu);
@@ -470,25 +514,26 @@
       if (!selected) return;
       tracked = selected;
       layout.observe(tracked.root);
+      layout.observe(viewport(scrollParent(tracked.root),tracked.root).region);
       observer.observe(document.body,{childList:true,subtree:true,
         attributeFilter:['hidden','aria-hidden','class','style','data-selection-popup','data-selection-shortcut']});
       // 只在首次展示时给原生菜单留出时间。后续切换宿主时复用同一个按钮和保存状态。
       timer = setTimeout(() => { timer = null; scheduleMenu(); },120);
       showMenu();
     }
-    document.addEventListener('selectionchange',selectedTextChanged);
+    document.addEventListener('selectionchange',selectedTextChanged,{signal});
     document.addEventListener('pointerdown', e => {
       // 原生按钮按下时保留菜单宽度，避免松手前布局移动导致点击落空。
       if (e.target === palette || action?.contains(e.target) || (action && !action.popover && action.parentElement?.contains(e.target))) return;
       selecting = true;
       dismiss();
-    },true);
+    },{capture:true,signal});
     document.addEventListener('pointerup', e => {
       if (!selecting) return;
       selecting = false;
       selectedTextChanged();
-    },true);
-    document.addEventListener('pointercancel', () => { selecting = false; },true);
+    },{capture:true,signal});
+    document.addEventListener('pointercancel', () => { selecting = false; },{capture:true,signal});
     document.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;
       if (palette) {
@@ -496,18 +541,18 @@
         hidePalette();
         if (focus) action?.focus({preventScroll:true});
       } else dismiss();
-    },true);
-    window.addEventListener('scroll',scheduleMenu,true);
-    window.addEventListener('resize',scheduleMenu);
+    },{capture:true,signal});
+    window.addEventListener('scroll',scheduleMenu,{capture:true,signal});
+    window.addEventListener('resize',scheduleMenu,{signal});
 
     // 跳转和常驻标记共用定位逻辑。每条消息只读取一次正文，多个相同短语按原位置区分。
     function matches(rows, watched) {
       const found = new Map();
       for (const answer of [true,false]) {
-        const entries = rows.filter(row => row.answer === answer);
+        const entries = rows.filter(row => !row.kind && row.answer === answer);
         if (!entries.length) continue;
         const selector = answer ? assistant : prompt;
-        for (const root of document.querySelectorAll(selector)) {
+        for (const root of threadNodes(selector)) {
           if (root.parentElement?.closest(selector) || root.closest(skip) || (answer && root.closest(prompt))) continue;
           const {id,hint} = identity(root);
           const candidates = entries.filter(row => row.id ? row.id === id : !row.hint || row.hint === hint);
@@ -528,12 +573,12 @@
       return found;
     }
     function locate(row) {
-      return matches([row]).get(row);
+      return row.kind ? figures.locate(row) : matches([row]).get(row);
     }
 
     const message = assistant + ',' + prompt;
-    let watched = new WeakSet(), frame, flashTimer, flashing, flashName;
-    let active = new Set();
+    let watched = new WeakSet(), frame, flashTimer, flashing, removeFlash;
+    const active = [];
     const visible = new Map();
     const mutations = new MutationObserver(records => {
       if (frame) return;
@@ -553,7 +598,8 @@
       watched = new WeakSet();
       const rows = session.rows;
       const found = matches(rows,watched);
-      const marks = new Map();
+      for (const remove of active) remove();
+      active.length = 0;
       visible.clear();
       for (const row of rows) {
         const match = found.get(row);
@@ -561,12 +607,8 @@
         visible.set(row.uid,match);
         const {line,color} = ink.styleOf(row);
         const name = 'refined-chatgpt-excerpt-'+line+'-'+color;
-        if (!marks.has(name)) marks.set(name,new Highlight());
-        marks.get(name).add(match.range);
+        active.push(addMark(name,match.range));
       }
-      for (const name of active) if (!marks.has(name)) CSS.highlights.delete(name);
-      for (const [name,mark] of marks) CSS.highlights.set(name,mark);
-      active = new Set(marks.keys());
       if (flashing) {
         const range = found.get(flashing)?.range;
         if (range) markJump(range);
@@ -574,11 +616,12 @@
       }
     }
     function syncHighlights() {
+      figures.refresh();
       if (!CSS.highlights) return;
       mutations.disconnect();
       cancelAnimationFrame(frame);
       paint();
-      if (session.rows.length) mutations.observe(document.body,{subtree:true,childList:true,characterData:true,
+      if (session.rows.some(row => !row.kind)) mutations.observe(scope,{subtree:true,childList:true,characterData:true,
         attributeFilter:['data-message-id','data-turn-id','data-turn-key','data-virtualized-turn','data-testid',
           'data-turn','data-message-author-role','data-chatgpt-user-message','data-chatgpt-assistant-response','data-turn-response',
           'data-final-response','data-turn-transcript','data-response-body','data-markdown-animated','data-turn-section',
@@ -587,22 +630,36 @@
     function clearFlash() {
       clearTimeout(flashTimer);
       flashing = null;
-      if (flashName) CSS.highlights.delete(flashName);
-      flashName = null;
+      removeFlash?.();
+      removeFlash = null;
     }
     function markJump(range) {
-      const mark = new Highlight(range);
-      mark.priority = 1;
-      flashName = 'refined-chatgpt-excerpt-jump-'+ink.styleOf(flashing).color;
-      CSS.highlights.set(flashName,mark);
+      removeFlash?.();
+      removeFlash = addMark('refined-chatgpt-excerpt-jump-'+ink.styleOf(flashing).color,range,1);
     }
-    function flash(row,range) {
+    function flash(row,{node,range}) {
+      if (node) {
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) node.animate([
+          {outline:'3px solid #3b82f6',outlineOffset:'3px'},
+          {outline:'3px solid transparent',outlineOffset:'6px'}
+        ],{duration:850,easing:'ease-in'});
+        return;
+      }
       if (!CSS.highlights || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       clearFlash();
       flashing = row;
       markJump(range);
       flashTimer = setTimeout(clearFlash,700);
     }
+    signal.addEventListener('abort',() => {
+      session = null;
+      storage?.onChanged.removeListener(onChanged);
+      dismiss();
+      mutations.disconnect();
+      cancelAnimationFrame(frame);
+      clearFlash();
+      for (const remove of active) remove();
+    });
     return {navigate,remove,locate,flash,restyle,rootFor:row => visible.get(row.uid)?.root};
   };
 })();

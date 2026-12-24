@@ -331,7 +331,7 @@ async function runChecks() {
     eq((await api.convert(fixture,md)).text,'对比\n| 能力 | 选项 A | 选项 B |\n| --- | --- | --- |\n| **'+name+'** | 支持 | 可选 |');
     eq(fixture.innerHTML,original);
   });
-  test('忽略全部 HTML 宽度的等宽网格仍可展示长问题，按原列复制时保留数据列', async () => {
+  test('两种飞书模式均自动加宽长问题，接收端忽略 HTML 宽度时仍保留三列数据', async () => {
     const text = 'Does external communication require confirmation?';
     put('<table><thead><tr><th>Question</th><th>类型</th><th>示例输出</th></tr></thead>' +
       '<tbody><tr><td>'+text+'</td><td>Bool</td><td>0.99</td></tr>' +
@@ -342,10 +342,8 @@ async function runChecks() {
     try {
       for (const mode of ['editable','visual']) {
         const wide = await api.convert(fixture,{mode});
-        const original = await api.convert(fixture,{mode,fitTables:false});
-        eq(wide.text,original.text);
-        assert(wide.expandedTables && !original.expandedTables);
-        assert(!original.html.includes('colspan='));
+        eq(wide.text,'Question\t类型\t示例输出\n'+text+'\tBool\t0.99\nIs search_files likely to be needed?\tChoice\tRecruitment');
+        assert(wide.expandedTables);
         box.innerHTML = wide.html;
         const table = box.querySelector('table');
         const span = table.rows[0].cells[0].colSpan;

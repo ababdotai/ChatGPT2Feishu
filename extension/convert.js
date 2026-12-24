@@ -5,6 +5,7 @@
   const mathSelector = '.katex-display,.katex,.katex-mathml,mjx-container,math,[data-tex],[data-latex],[data-math]';
   const mermaidSelector = '.mermaid,[data-mermaid-source],[data-type="mermaid"],[data-chatgpt-mermaid-preview],[data-mermaid-render-status]';
   const chartSelector = mermaidSelector + ',[data-diagram-source],[data-type="diagram"]';
+  const chartOptions = 'button:is([aria-label="图表选项"],[aria-label="圖表選項"],[aria-label="Diagram options" i],[aria-label="Chart options" i])';
   const codePanelSelector = '[data-code-block],[data-markdown-copy="code-block"]';
   const codeContainerSelector = codePanelSelector + ',[data-chatgpt-copy-code],[data-code-block-source]';
   const maxImages = 40;
@@ -429,7 +430,7 @@
     const ctx = document.createElement('canvas').getContext?.('2d');
     const label = node => node.kind === 'br' ? '\n' : node.children
       ? node.children.map(label).join('') : node.text || node.readable || node.tex || '';
-    let regular = tables.fit && !table.partial, columns;
+    let regular = !table.partial, columns;
     for (const group of table.children) {
       const rows = group.kind === 'tr' ? [group] : ['thead','tbody','tfoot'].includes(group.kind)
         ? group.children.filter(node => node.kind === 'tr') : [];
@@ -572,7 +573,7 @@
     await Promise.all([next(), next(), next()]);
   }
 
-  async function convert(reply, {range = null, mode = 'visual', fitTables = true, raster = globalThis.RefinedChatGPTRaster, readSource, loadPreviews} = {}) {
+  async function convert(reply, {range = null, mode = 'visual', raster = globalThis.RefinedChatGPTRaster, readSource, loadPreviews} = {}) {
     if (range && (range.collapsed || !reply.contains(range.commonAncestorContainer))) {
       throw new CopyError(t('select'));
     }
@@ -619,7 +620,7 @@
         }
       }
     }
-    const tables = {fit:fitTables};
+    const tables = {expanded:false};
     const output = emit(tree, mode, tables);
     if (!output.text.trim()) throw new CopyError(t('empty'));
     const missingSource = charts.filter(item => !item.source).length;
@@ -628,7 +629,7 @@
     if (mode === 'markdown' || mode === 'plain') return info;
     const single = media.length === 1 && output.text.trim() === mediaResult(media[0], mode).text.trim();
     return {
-      ...info, html: output.html, expandedTables: !!tables.expanded,
+      ...info, html: output.html, expandedTables: tables.expanded,
       png: single ? media[0].image?.src : undefined,
       pictures: media.filter(item => item.image).length,
       missingTex: formulas.filter(item => !item.tex).length,
@@ -670,5 +671,6 @@
     }
   }
 
-  globalThis.RefinedChatGPTCopy = Object.freeze({scope, formulaAt, convert, write, CopyError});
+  globalThis.RefinedChatGPTCopy = Object.freeze({scope, formulaAt, convert, write, CopyError,
+    chartSelector, chartOptions, chartVisual, diagramLabels, pendingMermaid});
 })();

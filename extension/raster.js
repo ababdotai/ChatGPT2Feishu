@@ -183,14 +183,15 @@
     throw new Error('公式过大');
   }
 
-  async function diagram(node) {
+  async function diagram(node, {thumbnail = false} = {}) {
     const rect = node.getBoundingClientRect();
     const isSvg = node.localName === 'svg';
     if (node.localName === 'img') check(node.complete && node.naturalWidth > 0);
     const w = Math.ceil(rect.width || node.naturalWidth || node.width);
     const h = Math.ceil(rect.height || node.naturalHeight || node.height);
     check(w > 0 && h > 0 && w / h < 100 && h / w < 100);
-    const scale = Math.min(2, 4096 / w, 4096 / h, Math.sqrt(4194304 / (w * h)));
+    const scale = thumbnail ? Math.min(1, 400 / w, 240 / h) :
+      Math.min(2, 4096 / w, 4096 / h, Math.sqrt(4194304 / (w * h)));
     const width = Math.floor(w * scale), height = Math.floor(h * scale);
     const ctx = surface(width, height);
     let image = node;
@@ -216,6 +217,11 @@
       ctx.globalCompositeOperation = 'destination-over';
       ctx.fillStyle = background;
       ctx.fillRect(0, 0, width, height);
+    }
+    if (thumbnail) {
+      const preview = ctx.canvas.toDataURL('image/webp', .8);
+      check(preview.startsWith('data:image/webp;base64,') && preview.length <= 65536);
+      return preview;
     }
     return png(ctx, Math.min(w, width), Math.min(h, height));
   }

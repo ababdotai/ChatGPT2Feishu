@@ -58,3 +58,68 @@
 ::highlight(refined-chatgpt-excerpt-wavy-yellow) { text-decoration: underline wavy var(--refined-chatgpt-ink-yellow) var(--refined-chatgpt-wavy-thickness); }
 ::highlight(refined-chatgpt-excerpt-strike-yellow) { text-decoration: line-through var(--refined-chatgpt-ink-yellow) 1.5px; }
 ::highlight(refined-chatgpt-excerpt-jump-yellow) { background-color: color-mix(in srgb, var(--refined-chatgpt-ink-yellow) 46%, transparent); }
+
+/* 图表操作行和原生按钮共用悬停区。无操作行时锚定到图片，不改变宿主布局。 */
+button[data-refined-chatgpt-figure] {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: light-dark(#888,#aaa);
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  vertical-align: middle;
+}
+button[data-refined-chatgpt-figure] svg {
+  width: 20px; height: 20px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+button[data-refined-chatgpt-figure]:is(:hover,:focus-visible) {
+  background: light-dark(#0000000d,#ffffff1a);
+  color: light-dark(#111,#fff);
+}
+button[data-refined-chatgpt-figure][aria-pressed=true] {
+  color: light-dark(#1558d6,#8cb4ff);
+  background: light-dark(#eaf1ff,#243652);
+}
+button[data-refined-chatgpt-figure][aria-pressed=true] svg { fill: currentColor; }
+button[data-refined-chatgpt-figure]:focus-visible { outline: 2px solid currentColor; }
+[data-refined-figure-anchor] { anchor-name: --refined-figure; }
+button[data-refined-chatgpt-figure=overlay] {
+  position: absolute;
+  position-anchor: --refined-figure;
+  position-visibility: anchors-visible;
+  inset: calc(anchor(top) + 8px) calc(anchor(right) + 8px) auto auto;
+  z-index: 2;
+  background: light-dark(#fffffff2,#242424f2);
+  box-shadow: 0 1px 6px #0002;
+}
+button[data-refined-chatgpt-figure]:is(:hover,:focus-visible,[data-figure-status])::after {
+  content: attr(aria-label);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #101010;
+  color: white;
+  white-space: nowrap;
+  font: 500 14px/20px system-ui,sans-serif;
+  padding: 5px 13px;
+  pointer-events: none;
+}
+button[data-refined-chatgpt-figure][data-figure-status]::after { content: attr(data-figure-status); }

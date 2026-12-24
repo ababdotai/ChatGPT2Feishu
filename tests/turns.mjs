@@ -92,17 +92,17 @@ export async function checkTurns(send, manifest) {
   console.log('PASS 新版结构冷启动，两个回复各一组，未误挂用户、代码或图表按钮');
   async function expectMode(name) {
     const {root} = await send('DOM.getDocument',{depth:-1,pierce:true});
-    assert.equal(JSON.stringify(root).split('复制到飞书 · 默认' + name).length-1,2);
+    assert.equal(JSON.stringify(root).split('复制到飞书 · 默认「' + name + '」').length-1,2);
   }
-  await expectMode('保留图片复制');
+  await expectMode('公式和图表转为图片');
   await click('rowA','飞书复制选项',0);
-  await click('rowA','将可编辑图表复制设为默认',0);
+  await click('rowA','将「保留公式和图表的代码」设为默认',0);
   assert.deepEqual(await isolated('preferences.saved'),[{feishuMode:'editable'}]);
-  await expectMode('可编辑图表复制');
+  await expectMode('保留公式和图表的代码');
   await isolated("preferences.change({feishuMode:{newValue:'visual'}},'local')");
-  await expectMode('保留图片复制');
+  await expectMode('公式和图表转为图片');
   await isolated("preferences.change({feishuMode:{newValue:'invalid'}},'local')");
-  await expectMode('可编辑图表复制');
+  await expectMode('保留公式和图表的代码');
   await click('rowA','飞书复制选项',0);
   console.log('PASS 模拟扩展存储，读取本地偏好、仅保存模式名、跨页同步、无效值恢复编辑优先');
   const md = await click('rowA','复制为 Markdown',1);
@@ -349,7 +349,7 @@ export async function checkTurns(send, manifest) {
   assert.equal(sourceCopy.html.split('language-mermaid').length-1,2);
   assert.ok(await evalJS('pair.every(el=>el.isConnected)'));
   await click('rowC','Feishu copy options',15);
-  const images = await click('rowC','Copy with images',16);
+  const images = await click('rowC','Equations and diagrams as images',16);
   assert.equal(images.html.split('<img ').length-1,2);
   assert.match(images.html,/Before.*data:image\/png.*width="120".*data:image\/png.*width="140".*After both charts/s);
   assert.ok(images.text.includes(source) && images.text.includes('D-->E'));
