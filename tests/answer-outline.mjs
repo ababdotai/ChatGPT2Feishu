@@ -49,7 +49,13 @@ export async function checkAnswerOutline(send, evaluate, language, manifest) {
   await left.click('li:nth-child(4) button');
   assert.equal(await active(),'1.2 选择衡量指标');
   assert.ok(Math.abs(await evaluate('headings[3].getBoundingClientRect().top-main.getBoundingClientRect().top')-88)<2);
-  assert.equal(await evaluate('body.innerHTML===original'),true);
+  // 表格可摘记。除新增的书签及锚点外，跳转前后宿主正文必须逐字不变。
+  assert.equal(await evaluate(`(() => {
+    const copy=body.cloneNode(true);
+    copy.querySelectorAll('[data-refined-chatgpt-figure]').forEach(b=>b.remove());
+    copy.querySelectorAll('[data-refined-figure-anchor]').forEach(n=>n.removeAttribute('data-refined-figure-anchor'));
+    return copy.innerHTML===original;
+  })()`),true);
   assert.equal(await right.read('$(".progress").textContent'),'1/3');
   await run('main.scrollTop+=headings[5].getBoundingClientRect().top-main.getBoundingClientRect().top-88');
   assert.equal(await active(),'2.1 读懂网络瀑布图');
@@ -244,5 +250,44 @@ export async function checkAnswerOutline(send, evaluate, language, manifest) {
   assert.equal(await installed(),0);
   await send('Emulation.setEmulatedMedia',{features:[]});
   console.log('PASS 短回答生成时优先显示新目录，减少动态效果时立即显示，无标题结束时收起');
+  // 首轮的开场说明可能先逐字出现，搜索时移除动画属性，随后整组折叠。
+  await run(`
+    main.innerHTML='<article data-turn-key="new" data-talvt-turn-state="in_progress"><div data-turn-transcript>'+
+      '<div data-chatgpt-user-message class="user">比较两种方案</div>'+
+      '<div data-transcript-key="chatgpt-reasoning-group-0-1">'+
+      '<div data-selected-text-overlay-target data-markdown-text-style="assistant-message" data-markdown-animated>'+
+      '<h2>思考中的标题</h2><p>先比较两个指标</p></div></div></div></article>';
+    const firstTurn=main.firstChild, transcript=firstTurn.firstChild;
+    const progressText=transcript.querySelector('[data-markdown-text-style]');
+  `);
+  assert.equal(await installed(),1);
+  assert.deepEqual(await labels(),[]);
+  await run(`
+    const originalOutline=document.querySelector('${host}');
+    const removals=[];
+    const observer=new MutationObserver(records=>records.forEach(r=>{
+      if([...r.removedNodes].includes(originalOutline)) removals.push(1);
+    }));
+    observer.observe(document.body,{childList:true});
+    progressText.removeAttribute('data-markdown-animated');
+    transcript.insertAdjacentHTML('beforeend','<div data-turn-response="delegated"><h2>搜索中</h2></div>');
+  `);
+  assert.equal(await installed(),1);
+  assert.equal(await left.read('$("nav").ariaBusy'),'true');
+  assert.deepEqual(await labels(),[]);
+  assert.equal(await right.read('$(".progress").textContent'),'1/1');
+  await run('progressText.parentElement.remove()');
+  assert.equal(await installed(),1);
+  await run(`
+    transcript.insertAdjacentHTML('beforeend','<div data-turn-response="answer"><div data-chatgpt-assistant-response>'+
+      '<div data-markdown-text-style="assistant-message"><h2>指标对比</h2></div></div></div>');
+    firstTurn.dataset.talvtTurnState='complete';
+  `);
+  assert.deepEqual(await labels(),['指标对比']);
+  assert.equal(await left.read('$("nav").ariaBusy'),'false');
+  assert.deepEqual(await evaluate('removals'),[]);
+  await run('observer.disconnect();transcript.lastChild.remove()');
+  assert.equal(await installed(),0);
+  console.log('PASS 首轮思考、搜索和段落卸载期间目录不闪退，仅收录正式回答的标题');
   await resize(1220);
 }

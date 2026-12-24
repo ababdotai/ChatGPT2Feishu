@@ -3,10 +3,10 @@
   'use strict';
   const {t} = globalThis.RefinedChatGPTI18n;
   const headings = 'h1,h2,h3,h4,h5,h6,[role="heading"][aria-level]';
-  const {assistant:selector,prompt,nonBody,threadNodes,viewport,sideChats,rightPane,sideChat} = globalThis.RefinedChatGPTMessages;
-  const streaming = '[data-markdown-animated]:not([data-markdown-animated="false"]),.result-streaming,' +
-    '[data-is-streaming="true"],[data-streaming="true"]';
+  const {assistant:selector,prompt,nonBody,isStreaming,threadNodes,viewport,sideChats,rightPane,sideChat} = globalThis.RefinedChatGPTMessages;
   const outside = prompt + ',' + nonBody;
+  const transcript = '[data-turn-transcript]';
+  const candidates = selector + ',' + transcript;
   const ignore = outside + ',pre,[data-code-block],[data-markdown-copy="code-block"],' +
     '[data-chatgpt-mermaid-preview],button,nav,svg,script,style,[role="toolbar"],[role="button"],' +
     '[data-refined-chatgpt-copy],[hidden],[inert],[aria-hidden="true"],.sr-only,.hidden,.katex-html,annotation';
@@ -21,18 +21,11 @@
     return text.replace(/\s+/g,' ').trim();
   }
 
-  function isStreaming(node) {
-    const state = node.closest('[data-talvt-turn-state]')?.dataset.talvtTurnState;
-    if (state === 'complete' || state === 'cancelled' || state === 'error') return false;
-    return /^(streaming|generating|in[-_]progress|running)$/.test(state) ||
-      !!(node.closest(streaming) || node.querySelector(streaming));
-  }
-
   const actions = '[data-thread-floating-chat-actions]';
   const fallbackInset = 8, fallbackSize = 40;
   let refresh;
   globalThis.RefinedChatGPTAnswerOutline = Object.freeze({
-    selector:[selector,prompt,sideChat,actions].join(','),
+    selector:[candidates,prompt,sideChat,actions].join(','),
     update() { refresh?.(); },
     connect,createOutline
   });
@@ -40,7 +33,12 @@
   function connect(helpers,createSide) {
     const main = createOutline(helpers);
     const sides = new Map();
-    const isReply = node => !node.parentElement?.closest(selector) && !node.closest(outside);
+    // 在首段正式正文挂载前，使用整轮的生成状态。搜索、委派等阶段可能完全没有正文节点。
+    function replyRoots(nodes) {
+      const roots = nodes.filter(node => !node.parentElement?.closest(selector) && !node.closest(outside));
+      const answered = new Set(roots.filter(node => !node.matches(transcript)).map(node => node.closest(transcript)));
+      return roots.filter(node => !node.matches(transcript) || (!answered.has(node) && isStreaming(node)));
+    }
     const tabOf = chat => chat.closest('[data-tab-id]')?.dataset.tabId || '';
     refresh = () => {
       const chats = sideChats();
@@ -58,14 +56,14 @@
           const native = group?.querySelector('button');
           alignTo = native?.getClientRects().length ? native : chat;
         }
-        const replies = [...chat.querySelectorAll(selector)].filter(isReply);
+        const replies = replyRoots([...chat.querySelectorAll(candidates)]);
         if (!sides.has(chat)) {
           if (!replies.length && !chat.querySelector(prompt)) continue;
           sides.set(chat,createSide(chat,tabOf(chat)));
         }
         sides.get(chat).update(replies,group);
       }
-      main.update(threadNodes(selector).filter(isReply),alignTo);
+      main.update(replyRoots(threadNodes(candidates)),alignTo);
     };
     refresh();
     return main;
@@ -97,6 +95,7 @@
       .collapse{order:2;margin-left:auto;width:28px;height:28px;color:var(--text)}
       .list{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;list-style:none;
         scrollbar-color:transparent transparent;margin:0;padding:0 2px 0 0}
+      nav[aria-busy=true] .list:empty::before{content:attr(data-waiting);display:block;font-size:12px;padding:2px 10px}
       .list:is(:hover,:focus-within){scrollbar-color:light-dark(#cccfd5,#63656a) transparent}
       .item{position:relative;display:block;width:100%;text-align:left;white-space:nowrap;
         overflow:hidden;text-overflow:ellipsis;padding:6px 8px 6px calc(11px + var(--depth)*min(14px,var(--step)));
@@ -148,6 +147,7 @@
 
     function localize() {
       title.textContent = t('answerOutline');
+      list.dataset.waiting = t('waitingForHeadings');
       panel.setAttribute('aria-label',title.textContent);
       open.setAttribute('aria-label',open.title = t(panel.hidden ? 'showAnswerOutline' : 'hideAnswerOutline'));
       collapse.setAttribute('aria-label',collapse.title = t('hideAnswerOutline'));
@@ -248,7 +248,7 @@
       const stack = [], next = [];
       // 生成中可能分多段挂载，第一段正文并不一定包含新标题。
       const body = live ? reply : reply.querySelector('[data-response-body]') || reply;
-      const nodes = body.querySelectorAll(headings);
+      const nodes = reply.matches(transcript) ? [] : body.querySelectorAll(headings);
       // 旧版页面可能没有生成状态。只对已经挂载的回答中新追加的标题做渐现。
       const animate = switching ? live && nodes.length === 1 : live || !reply.closest('[data-talvt-turn-state]');
       for (const node of nodes) {

@@ -37,7 +37,7 @@
     const order = testId?.match(/^conversation-turn-(\d+)$/)?.[1];
     const slotId = slot?.dataset.virtualizedTurn;
     const id = message || turn;
-    const hint = key || testId || (slotId && !/^(true|false)$/.test(slotId) ? slotId : null);
+    const hint = key || testId || (slotId && !/^(true|false)$/.test(slotId) ? slotId : undefined);
     return {node, slot, id, hint, order, text:node.matches(prompt) ? promptText(node) : null};
   }
 
@@ -67,7 +67,7 @@
       if (hint && seen.has(hint)) repeated.add(hint);
       seen.add(hint);
     }
-    for (const row of rows) if (repeated.has(row.hint)) row.hint = null;
+    for (const row of rows) if (repeated.has(row.hint)) row.hint = undefined;
     return rows;
   }
 
@@ -169,8 +169,10 @@
     .open{flex-direction:column;gap:3px;padding:10px 2px;container-type:inline-size}
     .dock button[aria-expanded=true],.pin[aria-pressed=true]{background:var(--active);border-color:var(--line)}
     .excerpts{position:relative}
-    .excerpts span{position:absolute;right:-5px;top:-4px;padding:0 4px;min-width:17px;line-height:17px;
-      color:var(--bg);background:var(--ink);border-radius:12px;font-size:11px;font-weight:600}
+    .excerpts span{position:absolute;right:-5px;top:-4px;width:17px;height:17px;border-radius:50%;
+      display:flex;align-items:center;justify-content:center;color:var(--bg);background:var(--ink);
+      font-size:min(11px,calc(20px / var(--chars,1)));font-weight:600;font-variant-numeric:tabular-nums;
+      line-height:1;white-space:nowrap;letter-spacing:normal}
     .open svg{height:20px;width:20px}
     .progress,.number,.count{font-size:12px;font-variant-numeric:tabular-nums;font-weight:500}
     /* 按按钮内宽和字符数分配字号，固定行高避免跨位数时整列按钮移动。 */
@@ -264,10 +266,25 @@
     .quote{display:block;min-width:0;text-align:start;border-radius:12px;padding:6px 4px;
       white-space:pre-wrap;text-wrap:pretty;overflow-wrap:anywhere;line-height:1.85}
     .quote.truncated{white-space:normal}
+    .quote .thought{display:inline-block;margin-inline-end:6px;padding:1px 5px;
+      border-radius:5px;background:var(--hover);color:var(--muted);font:500 11px/1.5 system-ui}
     .quote.figure{grid-column:1/3;line-height:1.55;padding:6px}
     .figure img{display:block;width:100%;max-height:130px;object-fit:contain;margin-bottom:6px;
       border:1px solid var(--line);border-radius:9px;background:var(--hover)}
+    .figure.formula img{height:54px;padding:6px;object-fit:scale-down;background:white}
     .figure svg{display:inline-block;vertical-align:middle;margin-inline-end:6px;color:var(--muted)}
+    .figure.code{white-space:pre-wrap;font:12px/1.6 ui-monospace,monospace;tab-size:2}
+    .table-preview{display:table;table-layout:fixed;width:100%;margin-top:6px;overflow:hidden;
+      border:1px solid var(--line);border-radius:8px;font-size:.92em}
+    .table-preview>span{display:table-row}
+    .table-preview>span:first-child{font-weight:600;background:var(--hover)}
+    .table-preview>span>span{display:table-cell;text-align:start;white-space:nowrap;padding:4px 6px;
+      overflow:hidden;text-overflow:ellipsis}
+    .table-preview>span+span>span{border-top:1px solid var(--line)}
+    .table-preview>span>span+span{border-inline-start:1px solid var(--line)}
+    .table-preview>span>span:has(mark){white-space:normal}
+    .quote-full .table-preview{table-layout:auto}
+    .quote-full .table-preview>span>span{white-space:normal;min-width:70px}
     .quote-full{position:fixed;inset:auto;margin:0;width:min(400px,100% - 24px);max-height:min(440px,60dvh);
       padding:13px 16px;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink);
       box-shadow:0 2px 6px #00000008,0 10px 32px #0002;white-space:pre-wrap;overflow-wrap:anywhere;
@@ -330,6 +347,13 @@
   `;
 
   const paths = {
+    table:'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3 9h18M3 14h18M10 9v11',
+    code:'m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
+    formula:'M17 4H6l7 8-7 8h12',
+    file:'M5 3h9l5 5v13H5ZM14 3v6h5M9 13h6M9 17h4',
+    audio:'M4 10v4m4-8v12m4-15v18m4-14v10m4-8v6',
+    video:'M4 5h16v14H4ZM10 9l5 3-5 3Z',
+    chart:'M4 4v16h16M8 15v-4m5 4V6m5 9V9',
     image:'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm-2 13 6-6 4 4 3-3 5 5M15 8h1',
     excerpts:'M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4zM9 8h6M9 11h4',
     remove:'M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6',
@@ -467,7 +491,7 @@
   let entries = [], viewingExcerpts = false;
 
   // 预览和展开共用一个偏好。缩放时仅约束显示宽度，不改写用户选定的值。
-  const storage = globalThis.chrome?.storage;
+  const {storage,expired} = globalThis.RefinedChatGPTContext;
   const minWidth = 168, maxWidth = 640;
   let preferredWidth, drag;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -482,9 +506,9 @@
   async function saveSetting(data) {
     closeSettings();
     settingsButton.focus({preventScroll:true});
-    if (!storage?.local) return;
+    if (!storage) return;
     try {
-      await storage.local.set(data);
+      await storage.set(data);
     } catch {
       note.textContent = t('settingNotSaved');
       note.hidden = false;
@@ -515,7 +539,7 @@
     preferredWidth = Number.isInteger(width) && width >= minWidth && width <= maxWidth ? width : null;
     if (!drag) displayWidth(preferredWidth);
   }
-  if (storage?.local) {
+  if (storage) {
     const onPreference = (changes, area) => {
       if (area === 'local' && changes.excerptPreviewLimit) receiveLimit(changes.excerptPreviewLimit.newValue);
       if (area === 'local' && changes.outlineWidth) receiveWidth(changes.outlineWidth.newValue);
@@ -524,15 +548,14 @@
         updateJumpMode();
       }
     };
-    storage.onChanged.addListener(onPreference);
-    signal.addEventListener('abort',() => storage.onChanged.removeListener(onPreference));
-    storage.local.get('excerptPreviewLimit').then(({excerptPreviewLimit}) => {
+    signal.addEventListener('abort',storage.watch(onPreference));
+    storage.get('excerptPreviewLimit').then(excerptPreviewLimit => {
       if (excerptLimit === undefined) receiveLimit(excerptPreviewLimit);
     }).catch(() => {});
-    storage.local.get('outlineWidth').then(({outlineWidth}) => {
+    storage.get('outlineWidth').then(outlineWidth => {
       if (preferredWidth === undefined) receiveWidth(outlineWidth);
     }).catch(() => {});
-    storage.local.get('outlineJumpMode').then(({outlineJumpMode}) => {
+    storage.get('outlineJumpMode').then(outlineJumpMode => {
       if (jumpMode === undefined) {
         jumpMode = outlineJumpMode || 'fast';
         updateJumpMode();
@@ -541,9 +564,9 @@
   }
   async function saveWidth(width) {
     receiveWidth(width);
-    if (!storage?.local) return;
+    if (!storage) return;
     try {
-      await storage.local.set({outlineWidth:width});
+      await storage.set({outlineWidth:width});
     } catch {
       note.textContent = t('widthNotSaved');
       note.hidden = false;
@@ -641,6 +664,10 @@
     el.title = t(key);
     el.setAttribute('aria-label', el.title);
   }
+  function setCounter(el, value) {
+    el.textContent = value;
+    el.style.setProperty('--chars',el.textContent.length);
+  }
   function setPinned(value) {
     pinned = value;
     pin.setAttribute('aria-pressed', String(value));
@@ -649,22 +676,23 @@
   function showCacheState() {
     cacheSection.hidden = !cache;
     if (!cache) return;
+    const disconnected = expired();
     const busy = cache.loading || cache.switching;
     if (!cache.disabled && note.textContent === t('cacheCleared')) note.hidden = true;
-    const state = busy ? 'pending' : cache.failed ? 'failed' : cache.disabled ? 'off' :
+    const state = disconnected ? 'failed' : busy ? 'pending' : cache.failed ? 'failed' : cache.disabled ? 'off' :
       cache.count ? 'on' : 'pending';
-    const message = state === 'pending' ? t('cachePending') : cache.failed ? t('cacheFailed') :
+    const message = disconnected ? t('refreshStorage') : state === 'pending' ? t('cachePending') : cache.failed ? t('cacheFailed') :
       cache.disabled ? (cache.count ? t('cachePaused',cache.count) : t('cacheOff')) : t('cacheOn',cache.count);
     cacheSection.dataset.state = state;
     cacheSection.classList.toggle('failed', state === 'failed');
     cacheBadge.hidden = state !== 'on';
-    cacheSwitch.hidden = !!cache.failed;
+    cacheSwitch.hidden = state === 'failed';
     cacheSwitch.setAttribute('aria-checked', String(!cache.disabled));
     cacheSwitch.disabled = busy;
     if (cacheStatus.textContent !== message) cacheStatus.textContent = message;
-    cacheRetry.hidden = !cache.failed;
+    cacheRetry.hidden = disconnected || !cache.failed;
     cacheRetry.disabled = busy;
-    cacheActions.hidden = !cache.failed && cache.disabled && !cache.count;
+    cacheActions.hidden = disconnected || (!cache.failed && cache.disabled && !cache.count);
     if (cache.failed || cacheActions.hidden) cacheCancel.hidden = cacheConfirm.hidden = true;
     cacheClear.hidden = !!cache.failed || !cacheConfirm.hidden;
     cacheClear.disabled = cacheConfirm.disabled = busy;
@@ -829,7 +857,7 @@
   function excerptsChanged(rows, error) {
     entries = rows;
     saved.hidden = views.hidden = !rows.length;
-    badge.textContent = rows.length;
+    setCounter(badge,rows.length);
     if (!rows.length) changeView(false);
     if (viewingExcerpts && !panel.hidden) filter();
     if (error) {
@@ -870,15 +898,20 @@
     excerptsList.querySelector('.ink-tools')?.remove();
     excerptsList.querySelector('.ink-edit[aria-expanded=true]')?.setAttribute('aria-expanded','false');
   }
+  function excerptFailed(error,operation) {
+    note.hidden = false;
+    note.textContent = i18n.excerptFailure(error,operation).message;
+  }
   function showEditor(row,entry,edit) {
     editing = entry.uid;
     edit.setAttribute('aria-expanded','true');
     const picker = ink.picker(entry,async patch => {
-      try { await excerpts.restyle(entry.uid,patch); }
-      catch {
+      try {
+        await excerpts.restyle(entry.uid,patch);
+        note.hidden = true;
+      } catch (error) {
         filter();
-        note.hidden = false;
-        note.textContent = t('styleError');
+        excerptFailed(error,'styleError');
       }
     });
     row.append(picker);
@@ -899,7 +932,10 @@
     hideFullQuote();
     const row = quote.getBoundingClientRect();
     const left = panel.getBoundingClientRect().left;
-    const popup = fullQuote = element('span',quote,'quote-full',quote.getAttribute('aria-label'));
+    const popup = fullQuote = element('span',quote,'quote-full');
+    const text = quote.getAttribute('aria-label');
+    if (quote.classList.contains('table')) renderTable(popup,text,input.value.trim().toLowerCase(),true);
+    else popup.textContent = text;
     popup.setAttribute('aria-hidden','true');
     popup.dir = 'auto';
     popup.popover = 'manual';
@@ -920,6 +956,11 @@
       popup.style.right = pane.offset + 12 + 'px';
       popup.style[up ? 'bottom' : 'top'] = (up ? innerHeight-edge : edge) + 8 + 'px';
     }
+    const match = popup.querySelector('mark');
+    if (match) {
+      const bounds = popup.getBoundingClientRect(), hit = match.getBoundingClientRect();
+      popup.scrollBy(hit.left-bounds.left-popup.clientWidth/2,hit.top-bounds.top-popup.clientHeight/2);
+    }
   }
   function leaveFullQuote() {
     // 给指针留出跨过列表边缘、移入浮层的时间。
@@ -930,8 +971,39 @@
 
   // 只裁剪列表预览。按字素切分，保留完整的组合字符和表情，搜索时优先展示命中处。
   const graphemes = new Intl.Segmenter();
-  function renderExcerpt(node, text, hit, query) {
-    const limit = excerptLimit ?? defaultLimit;
+  function expandOnHover(quote,text) {
+    quote.classList.add('truncated');
+    quote.setAttribute('aria-label',text);
+    quote.addEventListener('pointerenter',showFullQuote);
+    quote.addEventListener('pointerleave',leaveFullQuote);
+  }
+
+  // 列表保留表头和首列，搜索时把命中单元格带进预览。悬停时才构建完整表格。
+  function renderTable(parent,text,query,full=false) {
+    const [title,...lines] = text.split('\n');
+    const rows = lines.map(line => line.split('\t'));
+    const hit = query ? lines.findIndex(line => line.toLowerCase().includes(query)) : -1;
+    const column = hit < 0 ? -1 : rows[hit].findIndex(cell => cell.toLowerCase().includes(query));
+    const sample = (values,index) => {
+      if (full || values.length <= 3) return values;
+      return [values[0],values[1],values[Math.max(2,index)]];
+    };
+    const label = element('span',parent);
+    renderExcerpt(label,title,query ? title.toLowerCase().indexOf(query) : -1,query,0);
+    const grid = element('span',parent,'table-preview');
+    for (const cells of sample(rows,hit)) {
+      const tr = element('span',grid);
+      for (const value of sample(cells,column)) {
+        const td = element('span',tr);
+        const start = query ? value.toLowerCase().indexOf(query) : -1;
+        if (start < 0) td.textContent = value;
+        else renderExcerpt(td,value,start,query,full ? 0 : query.length);
+      }
+    }
+    if (!full) expandOnHover(parent,text);
+  }
+
+  function renderExcerpt(node, text, hit, query, limit = excerptLimit ?? defaultLimit) {
     let from = 0, to = text.length;
     if (limit && text.length > limit) {
       const offsets = [];
@@ -946,13 +1018,7 @@
       from = offsets[start];
       to = offsets[start + limit] ?? text.length;
     }
-    if (from || to < text.length) {
-      const quote = node.parentElement;
-      quote.classList.add('truncated');
-      quote.setAttribute('aria-label',text);
-      quote.addEventListener('pointerenter',showFullQuote);
-      quote.addEventListener('pointerleave',leaveFullQuote);
-    }
+    if ((from || to < text.length) && node.parentElement.matches('.quote')) expandOnHover(node.parentElement,text);
     if (from) node.append('…');
     if (query && hit >= 0) {
       node.append(text.slice(from,hit));
@@ -976,7 +1042,8 @@
       const item = chapterOf(entry);
       const title = item?.text || t('unloadedTurn');
       const hit = entry.text.toLowerCase().indexOf(query);
-      if (hit < 0 && !title.toLowerCase().includes(query)) continue;
+      const source = entry.thought ? t('thoughtLabel') : '';
+      if (hit < 0 && !title.toLowerCase().includes(query) && !source.toLowerCase().includes(query)) continue;
       const key = item || entry.chapter?.id || entry.id || entry.hint || entry.uid;
       if (!groups.has(key)) {
         const chapter = element('section',excerptsList,'chapter');
@@ -1004,17 +1071,22 @@
       }
       const quote = button(row, 'quote', () => jumpToExcerpt(entry));
       quote.dir = 'auto';
+      if (source) element('span',quote,'thought',source);
       if (entry.kind) {
         quote.classList.add('figure');
+        if (['code','table','formula'].includes(entry.kind)) quote.classList.add(entry.kind);
         if (entry.preview?.startsWith('data:image/webp;base64,')) {
           const img = element('img',quote);
           img.alt = '';
           img.src = entry.preview;
-        } else icon(quote,'image');
+        } else icon(quote,Object.hasOwn(paths,entry.kind) ? entry.kind : 'image');
       }
-      const text = element('span',quote);
-      if (edit) ink.decorate(entry,edit,text);
-      renderExcerpt(text,entry.text,hit,query);
+      if (entry.kind === 'table') renderTable(quote,entry.text,query);
+      else {
+        const text = element('span',quote);
+        if (edit) ink.decorate(entry,edit,text);
+        renderExcerpt(text,entry.text,hit,query);
+      }
       const remove = button(row,'remove',async () => {
         if (!remove.classList.contains('confirm')) {
           remove.classList.add('confirm');
@@ -1029,8 +1101,10 @@
           },3000);
           return;
         }
-        try { await excerpts.remove(entry.uid); }
-        catch { note.hidden = false; note.textContent = t('excerptDeleteError'); }
+        try {
+          await excerpts.remove(entry.uid);
+          note.hidden = true;
+        } catch (error) { excerptFailed(error,'excerptDeleteError'); }
       },'remove');
       describe(remove,'removeExcerpt');
       if (editing === entry.uid) showEditor(row,entry,edit);
@@ -1090,6 +1164,10 @@
     open.setAttribute('aria-expanded', String(show && !excerpts));
     saved.setAttribute('aria-expanded', String(show && excerpts));
     if (show) {
+      if (cache && expired()) {
+        note.textContent = t('refreshStorage');
+        note.hidden = false;
+      }
       if (viewingExcerpts !== excerpts) changeView(excerpts);
       else if (wasHidden) filter();
       if (!focus) return;
@@ -1128,8 +1206,7 @@
     items[current]?.button.removeAttribute('aria-current');
     current = index;
     items[index].button.setAttribute('aria-current', 'location');
-    progress.textContent = (index + 1) + '/' + items.length;
-    progress.style.setProperty('--chars',progress.textContent.length);
+    setCounter(progress,(index + 1) + '/' + items.length);
     prev.disabled = index === 0;
     next.disabled = index === items.length - 1;
     revealCurrent();
@@ -1293,6 +1370,20 @@
     }
   }
 
+  // 仅在用户主动跳回思考摘记时展开同轮的原生记录，恢复高亮时不改变页面。
+  function revealThought(entry) {
+    if (!entry.thought) return false;
+    const item = chapterOf(entry);
+    const transcript = item?.node?.closest('[data-turn-transcript]');
+    if (!transcript || !inThread(transcript)) return false;
+    if (entry.chapter?.id ? item.id !== entry.chapter.id : !entry.hint || item.hint !== entry.hint) return false;
+    const buttons = [...transcript.querySelectorAll('button[data-turn-disclosure-button][aria-expanded="false"]:enabled')]
+      .filter(button => button.getClientRects().length && !button.closest('[inert],[hidden],[aria-hidden="true"]'));
+    if (buttons.length !== 1) return false;
+    buttons[0].click();
+    return true;
+  }
+
   async function jumpToExcerpt(entry) {
     hideFullQuote();
     stopScan(false);
@@ -1302,21 +1393,26 @@
     let found = excerpts.locate(entry);
     if (found && !found.pending && !pinned) expand(false);
     const job = seeking = {};
+    const figure = ['diagram','image','chart'].includes(entry.kind);
     if (!found || found.pending) {
-      note.textContent = t(entry.kind ? 'locatingFigure' : 'locatingExcerpt');
+      note.textContent = t(figure ? 'locatingFigure' : entry.kind ? 'locatingBlock' : 'locatingExcerpt');
       note.hidden = false;
     }
     if (entry.kind) {
       found = await seekFigure(job,entry,initial,found);
     } else if (!found) {
       // 首尾屏的记录位置可能恰好被钳制为当前 scrollTop，需移动窗口才能触发重新挂载。
-      const estimate = entry.top - Math.max(inset(scroller), scroller.clientHeight * .3);
-      if (!await moveTo(job, scroller, () => estimate)) return;
-      if (scroller.scrollTop === before) scroll(before + (before ? -1 : 1) * scroller.clientHeight * .5);
+      let revealed = revealThought(entry);
+      if (!revealed) {
+        const estimate = entry.top - Math.max(inset(scroller), scroller.clientHeight * .3);
+        if (!await moveTo(job, scroller, () => estimate)) return;
+        if (scroller.scrollTop === before) scroll(before + (before ? -1 : 1) * scroller.clientHeight * .5);
+      }
       for (let i=0; i<12 && !found; i++) {
         await wait(i < 3 ? 50 : 140);
         if (job !== seeking || page !== location.pathname || !scroller) return;
         found = excerpts.locate(entry);
+        if (!found && !revealed) revealed = revealThought(entry);
       }
     }
     if (found && !entry.kind) {
@@ -1335,7 +1431,7 @@
     if (!found) {
       scroll(before);
       if (panel.hidden) expand(true,false,true);
-      note.textContent = t(entry.kind ? 'figureMissing' : 'excerptMissing');
+      note.textContent = t(figure ? 'figureMissing' : entry.kind ? 'blockMissing' : entry.thought ? 'thoughtMissing' : 'excerptMissing');
       note.hidden = false;
       return;
     }
@@ -1640,11 +1736,12 @@
   });
   watcher.observe(sideRoot || document.documentElement, {subtree:true,childList:true,
     attributeFilter:['data-message-author-role','data-turn','data-chatgpt-user-message','data-virtualized-turn','data-turn-key',
-      'data-turn-id','data-message-id','data-testid','hidden']});
+      'data-turn-id','data-message-id','data-testid','hidden','data-app-shell-active-page','inert','aria-hidden']});
   window.navigation?.addEventListener('currententrychange', schedule,{signal});
   window.addEventListener('pagehide', () => cache?.flush(),{signal});
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) cache?.flush();
+    else schedule();
   },{signal});
   window.addEventListener('resize', schedule,{signal});
   window.addEventListener('languagechange', () => {

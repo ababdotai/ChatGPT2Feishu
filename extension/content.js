@@ -17,9 +17,7 @@
   const replyResize = new ResizeObserver(entries => {
     for (const {target,contentRect} of entries) tools.get(target)?.fit(contentRect.width);
   });
-  const logoURL = globalThis.chrome?.runtime?.getURL?.('icons/icon-48.png') ||
-    (location.protocol === 'file:' ? '../extension/icons/icon-48.png' : '');
-  const storage = globalThis.chrome?.storage;
+  const {storage,logoURL} = globalThis.RefinedChatGPTContext;
   let defaultMode = 'editable';
   let modeChanged = false;
   let busy = false;
@@ -32,11 +30,11 @@
   }
 
   // 仅保存一个模式名。异步读取若晚于用户切换，不覆盖已选的默认值。
-  if (storage?.local) {
-    storage.onChanged.addListener((changes, area) => {
+  if (storage) {
+    storage.watch((changes, area) => {
       if (area === 'local' && changes.feishuMode) applyMode(changes.feishuMode.newValue);
     });
-    storage.local.get('feishuMode').then(({feishuMode}) => {
+    storage.get('feishuMode').then(feishuMode => {
       if (!modeChanged) applyMode(feishuMode);
     }).catch(() => {});
   }
@@ -311,8 +309,8 @@
         if (!e.isTrusted || mode === defaultMode) return syncMode();
         applyMode(mode);
         try {
-          if (!storage?.local) return notify(t('localDefault', name));
-          await storage.local.set({feishuMode: mode});
+          if (!storage) return notify(t('localDefault', name));
+          await storage.set({feishuMode: mode});
         } catch {
           notify(t('notSaved'));
         }
@@ -429,6 +427,7 @@
     attributeFilter: ['data-message-author-role','data-chatgpt-assistant-response','data-response-body',
       'data-talvt-turn-state','data-turn-key','data-virtualized-turn','data-turn','data-testid','data-markdown-copy',
       'data-turn-response','data-final-response','data-markdown-animated','data-is-streaming','data-streaming',
+      'data-turn-transcript','data-markdown-text-style','data-transcript-key','data-history-section','data-turn-section',
       'data-work-side-chat','data-tab-id','data-thread-floating-chat-actions','data-control-group','data-app-shell-active-page']
   });
   // 仅重建扩展自己的控件，保留页面原文、选区和用户选择的复制方式。

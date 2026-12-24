@@ -1,14 +1,13 @@
 // 只在用户点击「摘记」或选定样式时保存选区。正文定位使用消息标识、文字偏移和滚动位置。
 (() => {
   'use strict';
-  const {t} = globalThis.RefinedChatGPTI18n;
+  const {t,excerptFailure} = globalThis.RefinedChatGPTI18n;
   const ink = globalThis.RefinedChatGPTExcerptStyle;
-  const storage = globalThis.chrome?.storage;
-  const logoURL = globalThis.chrome?.runtime?.getURL?.('icons/icon-48.png') ||
-    (document.location.protocol === 'file:' ? '../extension/icons/icon-48.png' : '');
-  const {prompt,assistant,nonBody,viewport} = globalThis.RefinedChatGPTMessages;
-  const skip = nonBody + ',input,textarea,button,[role="button"],[role="toolbar"],nav,dialog,[hidden],[inert],' +
+  const {storage,logoURL,expired} = globalThis.RefinedChatGPTContext;
+  const {prompt,assistant,thought,thoughtText,excluded,viewport} = globalThis.RefinedChatGPTMessages;
+  const controlsOrHidden = excluded + ',input,textarea,button,[role="button"],[role="toolbar"],nav,dialog,[hidden],[inert],' +
     '[aria-hidden="true"],.sr-only,.hidden,script,style,[data-refined-chatgpt-copy],[data-selection-popup]';
+  const skip = thought + ',' + controlsOrHidden;
   const compact = text => text.replace(/\s/g,'');
   const element = node => node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
   const menuLabel = /^(?:(?:询问|問問|詢問|提问|ask)\s*chatgpt|在(?:侧边|側邊)聊天中提[问問]|ask in (?:a )?side chat)$/i;
@@ -30,7 +29,7 @@
     if (sel?.rangeCount !== 1 || sel.isCollapsed) return;
     const raw = sel.getRangeAt(0);
     const common = element(raw.commonAncestorContainer);
-    if (!common || common.closest(skip)) return;
+    if (!common || common.closest(controlsOrHidden)) return;
     const text = sel.toString().trim();
     if (!text) return;
     // 三击末段时终点可能在回答外的占位元素，反向拖选也一样。只收紧副本，
@@ -45,7 +44,8 @@
       if (!root) {
         const start = node.parentElement;
         answer = !start.closest(prompt);
-        const selector = answer ? assistant : prompt;
+        if (start.closest(controlsOrHidden)) return;
+        const selector = !answer ? prompt : start.closest(thought) ? thoughtText : assistant;
         root = start.closest(selector);
         if (!root) return;
         while (root.parentElement?.closest(selector)) root = root.parentElement.closest(selector);
@@ -142,7 +142,7 @@
     const figures = globalThis.RefinedChatGPTFigures({identity,scrollParent,origin,chapterFor,icon,current:()=>session,write,remove,
       threadNodes,scope,signal});
     let session, action, caption, arrow, menuUid, palette, paletteBar, timer, feedbackTimer, hideTimer, selecting = false;
-    let tracked, menuFrame;
+    let tracked, menuFrame, failure, pendingPath;
     const layout = new ResizeObserver(scheduleMenu);
     const observer = new MutationObserver(records => {
       if (!tracked) return;
@@ -168,27 +168,29 @@
       session.rows = Array.isArray(value) ? value.filter(row => row && typeof row.text === 'string' &&
         row.text.trim() && Number.isFinite(row.top) && Number.isInteger(row.offset)) : [];
       syncHighlights();
-      if (action && !feedbackTimer) updateAction();
+      if (action && !feedbackTimer && !failure) updateAction();
       changed(session.rows);
     }
     function navigate(cacheKey) {
       const key = cacheKey?.replace(/^outline:/,'excerpts:');
       if (session && session.path === location.pathname && session.key === key) return;
+      const resume = pendingPath === location.pathname;
       dismiss();
       const current = session = {path:location.pathname,key,rows:[],revision:0};
       syncHighlights();
       changed([]);
-      if (key) storage.local.get(key).then(data => {
-        if (session === current && !current.revision) receive(data[key]);
-      }).catch(() => {
-        if (session === current && !current.revision) changed([],'excerptReadError');
+      if (resume) selectedTextChanged();
+      if (key) storage.get(key).then(rows => {
+        if (session === current && !current.revision) receive(rows);
+      }, error => {
+        if (session === current && !current.revision) changed([],expired(error) ? 'excerptDisconnected' : 'excerptReadError');
       });
     }
     function onChanged(changes, area) {
       const key = session?.key;
       if (area === 'local' && key && changes[key]) receive(changes[key].newValue);
     }
-    storage?.onChanged.addListener(onChanged);
+    const unwatch = storage?.watch(onChanged);
 
     // 选完线型紧接着点颜色时，第二次修改要基于第一次写入的结果。
     function write(transform) {
@@ -199,10 +201,10 @@
     }
     async function apply(current,transform) {
       const {key} = current;
-      const old = key ? (await storage.local.get(key))[key] : current.rows;
+      const old = key ? await storage.get(key) : current.rows;
       if (session !== current || current.path !== location.pathname) return;
       const rows = transform(Array.isArray(old) ? old : []);
-      if (key) await storage.local.set({[key]:rows});
+      if (key) await storage.set({[key]:rows});
       if (session === current && JSON.stringify(current.rows) !== JSON.stringify(rows)) receive(rows);
     }
     function remove(uid) {
@@ -232,15 +234,24 @@
       }
       return length;
     }
+    // 完成后 ChatGPT 会重新编号 transcript-key。只统计本轮的说明段，不计搜索或工具步骤。
+    function thoughtKey(root) {
+      if (!root.matches(thoughtText)) return;
+      const turn = root.closest('[data-turn-transcript],[data-turn-key],article');
+      if (!turn) return 1;
+      const parts = [...turn.querySelectorAll(thoughtText)].filter(node =>
+        !node.parentElement.closest(thoughtText) && !node.closest(excluded));
+      return parts.indexOf(root) + 1;
+    }
     function selectedRow({root,range,text,answer}) {
       const container = scrollParent(root);
       const {id,hint} = identity(root);
       const top = Math.round(range.getBoundingClientRect().top + container.scrollTop - origin(container));
       const offset = endOffset(root,range);
-      return {id,hint,answer,offset,top,text,chapter:chapterFor(root)};
+      return {id,hint,answer,thought:thoughtKey(root),offset,top,text,chapter:chapterFor(root)};
     }
-    function samePassage({id,hint,answer,offset,top,text},other) {
-      return !other.kind && other.answer === answer && other.text === text && other.offset === offset &&
+    function samePassage({id,hint,answer,thought,offset,top,text},other) {
+      return !other.kind && other.answer === answer && other.thought === thought && other.text === text && other.offset === offset &&
         (id && other.id ? other.id === id : hint && other.hint ? hint === other.hint : Math.abs(other.top - top) < 6);
     }
     // 以当前绘制的原文位置为准。只重选整段才可删除，同文的另一处或局部选区仍可新建。
@@ -259,10 +270,45 @@
       });
     }
     function updateAction(selected) {
+      clearFailure();
       menuUid = selectedExcerpt(selected)?.uid;
       label(menuUid ? 'removeExcerpt' : 'saveExcerpt');
     }
+    function clearFailure() {
+      if (!failure) return;
+      failure.tip.remove();
+      failure = null;
+      action.removeAttribute('aria-disabled');
+      action.title = t('excerptStyle');
+      arrow.style.display = 'inline-block';
+    }
+    // 说明占用原样式条的位置，避免撑宽 ChatGPT 的菜单。只在同一个选区内保留重试意图。
+    function failed(error,operation,patch) {
+      const deleting = operation === 'excerptDeleteError';
+      const {title,detail,message,disconnected} = excerptFailure(error,operation,
+        failure ? 'excerptRepeated' : deleting ? 'excerptTryAgain' : 'excerptRetained');
+      hidePalette();
+      clearTimeout(feedbackTimer);
+      feedbackTimer = null;
+      clearFailure();
+      const tip = document.createElement('div');
+      tip.setAttribute('data-refined-chatgpt-excerpt-error','');
+      tip.popover = 'manual';
+      tip.lang = action.lang;
+      tip.setAttribute('role','alert');
+      const heading = document.createElement('strong');
+      heading.textContent = title;
+      tip.append(heading,detail);
+      failure = {tip,deleting,disconnected,patch};
+      label(disconnected ? 'excerptOffline' : deleting ? 'retryRemoval' : 'retryExcerpt');
+      if (disconnected) action.setAttribute('aria-disabled','true');
+      action.removeAttribute('title');
+      action.setAttribute('aria-label',caption.textContent + ' · ' + message);
+      arrow.style.display = 'none';
+      showMenu();
+    }
     function feedback(key) {
+      clearFailure();
       clearTimeout(feedbackTimer);
       label(key);
       feedbackTimer = setTimeout(() => {
@@ -277,8 +323,8 @@
       try {
         await remove(menuUid);
         if (target === action) feedback('removedExcerpt');
-      } catch {
-        if (target === action) label('excerptDeleteError');
+      } catch (error) {
+        if (target === action) failed(error,'excerptDeleteError');
       }
     }
     async function save(patch) {
@@ -287,6 +333,7 @@
       const row = selectedRow(selected);
       const saved = selectedExcerpt(selected);
       const editing = menuUid && !feedbackTimer;
+      if (failure && editing && saved?.uid !== menuUid) return updateAction(selected);
       const target = action;
       try {
         await write(rows => {
@@ -295,16 +342,11 @@
           return [{uid:crypto.randomUUID(),...row,...ink.styleOf(patch)},...rows];
         });
         if (target !== action) return;
-        if (editing) updateAction();
+        if (editing && failure) feedback('styleSaved');
+        else if (editing) updateAction();
         else feedback(session.key ? 'savedExcerpt' : 'tabExcerpt');
-      } catch {
-        if (target === action) {
-          hidePalette();
-          clearTimeout(feedbackTimer);
-          feedbackTimer = null;
-          if (editing) feedback('styleError');
-          else label('excerptError');
-        }
+      } catch (error) {
+        if (target === action) failed(error,editing ? 'styleError' : 'excerptError',patch);
       }
     }
     function hidePalette() {
@@ -346,7 +388,7 @@
     }
     function openPalette(keyboard = false) {
       clearTimeout(hideTimer);
-      if (!action?.isConnected) return;
+      if (!action?.isConnected || failure) return;
       if (palette) {
         if (keyboard) paletteBar.querySelector('[aria-pressed=true]').focus({preventScroll:true});
         return;
@@ -354,7 +396,12 @@
       const selected = selection();
       if (!selected || session?.path !== location.pathname) return;
       const saved = selectedExcerpt(selected);
-      const bar = paletteBar = ink.picker(saved,save);
+      // 连续点线型和颜色时，首次写入可能还未完成。失败后仍要能恢复两次选择。
+      let changes = {};
+      const bar = paletteBar = ink.picker(saved,patch => {
+        changes = {...changes,...patch};
+        save(changes);
+      });
       palette = paletteHost(bar);
       palette.setAttribute('data-refined-chatgpt-palette','');
       palette.popover = 'manual';
@@ -369,7 +416,15 @@
     function positionPalette(bounds,clip = viewport(scrollParent(tracked.root),tracked.root)) {
       const rect = action.getBoundingClientRect();
       if (palette) paletteBar.style.maxWidth = clip.width-16+'px';
-      const size = palette?.getBoundingClientRect();
+      const panel = palette || failure?.tip;
+      if (failure) {
+        panel.style.maxWidth = clip.width-16+'px';
+        if (!panel.isConnected) {
+          document.body.append(panel);
+          panel.showPopover();
+        }
+      }
+      const size = panel?.getBoundingClientRect();
       const height = size?.height ?? paletteHeight(clip.width);
       const above = rect.top - height - 7, below = rect.bottom + 7;
       const upwards = rect.top < bounds.top;
@@ -379,12 +434,13 @@
       const top = Math.max(6,y);
       const up = top + height / 2 < rect.top + rect.height / 2;
       arrow.style.transform = up ? 'rotate(45deg)' : 'rotate(225deg)';
-      if (!palette) return;
-      palette.style.left = Math.max(clip.left+8,Math.min(rect.left,clip.right - size.width - 8))+'px';
-      palette.style.top = top+'px';
+      if (!panel) return;
+      panel.style.left = Math.max(clip.left+8,Math.min(rect.left,clip.right - size.width - 8))+'px';
+      panel.style.top = top+'px';
     }
     function dismiss() {
       tracked = null;
+      pendingPath = null;
       layout.disconnect();
       cancelAnimationFrame(menuFrame);
       menuFrame = null;
@@ -394,6 +450,7 @@
       clearTimeout(feedbackTimer);
       feedbackTimer = null;
       observer.disconnect();
+      clearFailure();
       action?.remove();
       action = null;
     }
@@ -448,6 +505,11 @@
         if (event.target === arrow) return openPalette();
         // 防止快速双击在保存后立刻删除，或在删除后又存回去。
         if (feedbackTimer) return;
+        if (failure) {
+          if (failure.disconnected) return;
+          if (failure.deleting) return deleteSelected();
+          return save(failure.patch);
+        }
         if (menuUid) return deleteSelected();
         openPalette();
         save();
@@ -486,6 +548,7 @@
       const clip = viewport(container,tracked.root);
       if (rect.bottom <= clip.top || rect.top >= clip.bottom || rect.right <= clip.left || rect.left >= clip.right) {
         hidePalette();
+        failure?.tip.remove();
         action?.remove();
         return;
       }
@@ -512,6 +575,11 @@
           selected.range.compareBoundaryPoints(Range.END_TO_END,tracked.range) === 0) return;
       dismiss();
       if (!selected) return;
+      // 新对话的 selectionchange 可能早于同一帧的目录初始化。切换完成后重新校验选区。
+      if (session?.path !== location.pathname) {
+        pendingPath = location.pathname;
+        return;
+      }
       tracked = selected;
       layout.observe(tracked.root);
       layout.observe(viewport(scrollParent(tracked.root),tracked.root).region);
@@ -548,14 +616,17 @@
     // 跳转和常驻标记共用定位逻辑。每条消息只读取一次正文，多个相同短语按原位置区分。
     function matches(rows, watched) {
       const found = new Map();
-      for (const answer of [true,false]) {
-        const entries = rows.filter(row => !row.kind && row.answer === answer);
+      for (const selector of [assistant,prompt,thoughtText]) {
+        const thinking = selector === thoughtText;
+        const entries = rows.filter(row => !row.kind && row.answer === (selector !== prompt) && !!row.thought === thinking);
         if (!entries.length) continue;
-        const selector = answer ? assistant : prompt;
         for (const root of threadNodes(selector)) {
-          if (root.parentElement?.closest(selector) || root.closest(skip) || (answer && root.closest(prompt))) continue;
+          if (root.parentElement?.closest(selector) || root.closest(thinking ? controlsOrHidden : skip) ||
+              (selector !== prompt && root.closest(prompt))) continue;
           const {id,hint} = identity(root);
-          const candidates = entries.filter(row => row.id ? row.id === id : !row.hint || row.hint === hint);
+          const key = thinking && thoughtKey(root);
+          const candidates = entries.filter(row => (!thinking || row.thought === key) &&
+            (row.id ? row.id === id : !row.hint || row.hint === hint));
           if (!candidates.length) continue;
           watched?.add(root);
           const nodes = [...textNodes(root)];
@@ -576,7 +647,7 @@
       return row.kind ? figures.locate(row) : matches([row]).get(row);
     }
 
-    const message = assistant + ',' + prompt;
+    const message = assistant + ',' + prompt + ',' + thoughtText;
     let watched = new WeakSet(), frame, flashTimer, flashing, removeFlash;
     const active = [];
     const visible = new Map();
@@ -625,7 +696,8 @@
         attributeFilter:['data-message-id','data-turn-id','data-turn-key','data-virtualized-turn','data-testid',
           'data-turn','data-message-author-role','data-chatgpt-user-message','data-chatgpt-assistant-response','data-turn-response',
           'data-final-response','data-turn-transcript','data-response-body','data-markdown-animated','data-turn-section',
-          'data-turn-recap','aria-hidden','hidden','inert','class']});
+          'data-turn-recap','data-markdown-text-style','data-selected-text-overlay-target','data-transcript-key',
+          'data-history-section','data-open','aria-hidden','hidden','inert','class']});
     }
     function clearFlash() {
       clearTimeout(flashTimer);
@@ -653,7 +725,7 @@
     }
     signal.addEventListener('abort',() => {
       session = null;
-      storage?.onChanged.removeListener(onChanged);
+      unwatch?.();
       dismiss();
       mutations.disconnect();
       cancelAnimationFrame(frame);

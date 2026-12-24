@@ -34,7 +34,7 @@ export async function checkSplit(send,evaluate,language,manifest) {
     Object.defineProperty(navigator,'clipboard',{value:Object.freeze({async writeText(text){copied.push(text)}})});
     // 使用本地扩展图标，话题键仅用于测试存储。
     globalThis.chrome ??= {};
-    Object.defineProperty(chrome,'runtime',{value:{getURL:path=>new URL('../extension/'+path,location.href).href}});
+    Object.defineProperty(chrome,'runtime',{value:{id:'test',getURL:path=>new URL('../extension/'+path,location.href).href}});
     Object.defineProperty(chrome,'storage',{value:{
       local:{async get(k){return {[k]:store[k]}},async set(data){
         Object.assign(store,data);
@@ -80,6 +80,11 @@ export async function checkSplit(send,evaluate,language,manifest) {
   const progress=()=>right.read('$(".progress").textContent');
   await run('thread.scrollTop=thread.scrollHeight');
   await shot('bottom');
+  assert.ok(await evaluate(`[...thread.querySelectorAll('table')].every(table=>{
+    const button=table.nextElementSibling;
+    return button?.matches('[data-figure-kind=table]') &&
+      Math.abs(rect(button).top-rect(table).top)<1 && Math.abs(rect(button).right-rect(table).right)<1;
+  }) && document.documentElement.scrollHeight<=innerHeight`),'无工具栏时多个书签各自对齐原表，不撑出外层滚动条');
   assert.deepEqual(await labels(),['复测结果']);
   assert.equal(await progress(),'3/3');
   await run('window.dispatchEvent(new Event("pagehide"))');
@@ -410,6 +415,31 @@ export async function checkSplit(send,evaluate,language,manifest) {
   console.log('PASS 侧聊图表摘记、缩略图入口跳转和取消摘记不影响主栏');
 
   await run(`
+    const sideTable=document.createElement('div');
+    sideTable.dataset.markdownTable='';
+    sideTable.innerHTML='<table><tr><th>地区</th><th>延迟</th></tr><tr><td>广州</td><td>19 ms</td></tr></table>'+
+      '<div data-block-actions><button aria-label="Copy table">Copy</button></div>';
+    assistant.querySelector('p').after(sideTable);
+    side.scrollTop=0;
+  `);
+  await press(bookmark);
+  assert.ok(await evaluate('store["excerpts:v1:side:"+sideId][0].kind==="table" && store["excerpts:v1:split-test"].length===1'));
+  assert.ok(await evaluate(`(()=>{
+    const tip=document.querySelector('[data-refined-chatgpt-figure-tip]:popover-open');
+    return tip && rect(tip).left>=rect(side).left && rect(tip).right<=rect(side).right;
+  })()`),'侧聊的表格摘记反馈不跨栏');
+  await run('side.scrollTop=side.scrollHeight');
+  assert.ok(await evaluate('!document.querySelector("[data-refined-chatgpt-figure-tip]:popover-open")'));
+  await dock.click('.excerpts');
+  assert.ok(await dock.read('$(".table-preview").textContent.includes("广州")'));
+  await dock.click('.table');
+  assert.ok(await evaluate('rect(sideTable).top>=rect(side).top && rect(sideTable).bottom<=rect(side).bottom && thread.scrollTop===0'));
+  await press(bookmark);
+  assert.equal(await dock.read('$(".excerpts span").textContent'),'1');
+  await run('sideTable.remove()');
+  console.log('PASS 侧聊单独保存、预览、跳回和取消整表，不滚动主栏或混入主栏摘记');
+
+  await run(`
     side.scrollTop=0;
     const extra=document.createElement('section');
     extra.innerHTML='<div style="height:1200px"></div><h3>复测建议</h3><div style="height:900px"></div>';
@@ -440,6 +470,30 @@ export async function checkSplit(send,evaluate,language,manifest) {
 
   await run('wrapper.style.width="266px"; side.scrollTop=0; assistant.querySelector("h3").textContent="检查资源类型"');
   assert.ok(await dock.read('[".prev",".open",".progress",".excerpts",".next"].every(s=>rect($(s)).width>0 && rect($(s)).right<=rect(side).right)'));
+  for (const [ui,key] of [[right,'excerpts:v1:split-test'],[dock,'excerpts:v1:side:'+await evaluate('sideId')]]) {
+    const sizes=[];
+    let origin;
+    for (const n of [1,10,100,1000,1]) {
+      await run(`chrome.storage.local.set({["${key}"]:[store["${key}"][0], ...Array.from({length:${n-1}},(_,i)=>
+        ({uid:'badge-'+i,id:'unmounted-'+i,text:'摘记',answer:true,top:20,offset:0}))]})`);
+      const badge=await ui.read(`(()=>{
+        const el=$(".excerpts span"), box=rect(el), style=getComputedStyle(el);
+        const range=document.createRange();
+        range.selectNodeContents(el);
+        const text=rect(range);
+        return {value:el.textContent, size:parseFloat(style.fontSize), origin:[box.x,box.y],
+          circle:box.width===17 && box.height===17 && style.borderRadius==="50%",
+          fits:text.width<=box.width && Math.abs(text.left+text.width/2-box.left-box.width/2)<1};
+      })()`);
+      assert.equal(badge.value,String(n));
+      assert.ok(badge.circle && badge.fits);
+      origin ??= badge.origin;
+      assert.deepEqual(badge.origin,origin);
+      sizes.push(badge.size);
+    }
+    assert.ok(sizes[0]>sizes[1] && sizes[1]>sizes[2] && sizes[2]>sizes[3] && sizes[4]===sizes[0]);
+  }
+  console.log('PASS 主栏和窄侧聊的摘记角标跨位数缩放并恢复，数字居中，圆形和位置固定');
   await dock.move('.excerpts');
   assert.ok(await dock.read('rect($("nav")).left>=rect(side).left && rect($("nav")).right<=rect(side).right'));
   await dock.move(null);
@@ -520,6 +574,53 @@ export async function checkSplit(send,evaluate,language,manifest) {
   assert.equal(await evaluate('document.querySelectorAll(sideHost).length'),0);
   assert.deepEqual(await labels(),mainLabels);
   console.log('PASS 侧聊窄屏、语言切换、按钮组重建、标题更新与侧聊移除重挂没有重复或残留');
+
+  // 宿主保留非活动页面，地址先改变，过几帧只改活动属性，不重新插入提问。
+  await run(`
+    const cachedPage=document.createElement("div");
+    cachedPage.innerHTML='<main><div data-mcp-app-scroll-host><div data-chatgpt-user-message>切回的提问</div></div></main>';
+    document.head.appendChild(document.createElement("style")).textContent='[data-app-shell-active-page=false]{display:none}';
+    cachedPage.dataset.appShellActivePage="false";
+    shell.dataset.appShellActivePage="true";
+    document.body.append(cachedPage);
+    route.pathname="/c/return";
+  `);
+  const dockCount=()=>evaluate('document.querySelectorAll("[data-refined-chatgpt-outline]").length');
+  assert.equal(await dockCount(),0);
+  await run('shell.dataset.appShellActivePage="false"; cachedPage.dataset.appShellActivePage="true"');
+  assert.equal(await dockCount(),1);
+  assert.deepEqual(await right.read('rows.map(row=>row.title)'),['切回的提问']);
+  console.log('PASS 后挂载的活动页面只切换属性，右侧目录恢复且不混入隐藏话题');
+
+  // Chrome 重载扩展不会卸载旧标签的页面脚本。这里同步抛错，有别于 Promise 拒绝。
+  await run(`
+    window.dispatchEvent(new Event("pagehide"));
+    const oldData=JSON.stringify(store);
+    const invalid=()=>{throw Error("Extension context invalidated.")};
+    chrome.storage.local.get=chrome.storage.local.set=invalid;
+    chrome.storage.onChanged.addListener=chrome.storage.onChanged.removeListener=invalid;
+    route.pathname="/settings/usage";
+    cachedPage.querySelector("main").replaceChildren();
+  `);
+  assert.equal(await dockCount(),0);
+  await run(`
+    delete chrome.runtime.id;
+    route.pathname="/c/reconnected";
+    cachedPage.querySelector("main").innerHTML='<div data-mcp-app-scroll-host><div data-chatgpt-user-message>主栏新提问</div></div>';
+    cachedPage.append(wrapper);
+    pane.dataset.tabId="sidechat:"+sideId;
+    window.dispatchEvent(new Event("languagechange"));
+  `);
+  assert.equal(await dockCount(),1);
+  assert.deepEqual(await right.read('rows.map(row=>row.title)'),['主栏新提问']);
+  const offlineSide=await outlineControls(send,settle,dockSelector);
+  assert.equal(await offlineSide.read('rows.length'),10);
+  await right.click('.open');
+  await right.click('.settings');
+  assert.ok(await right.read('$(".cache-retry").hidden && $(".cache-switch").hidden && /刷新|Refresh/.test($(".cache-status").textContent)'));
+  await run('wrapper.remove(); window.dispatchEvent(new Event("pagehide"))');
+  assert.ok(await evaluate('JSON.stringify(store)===oldData'));
+  console.log('PASS 扩展失效后同步抛错，主栏和新侧聊仍显示提问，提示刷新，保留原有数据');
   await send('Emulation.setEmulatedMedia',{features:[]});
   await resize(1220,840);
 }

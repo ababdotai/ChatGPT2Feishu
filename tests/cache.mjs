@@ -46,7 +46,7 @@ export async function checkCache(send, evaluate) {
             return {[key]:value};
           },
           async set(data){
-            if (rejectWrites) throw Error('Quota exceeded');
+            if (rejectWrites) throw Error(rejectWrites === true ? 'Quota exceeded' : rejectWrites);
             const key = Object.keys(data)[0];
             sessionStorage.cacheTest = JSON.stringify({...state(),...data});
             for (const fn of listeners) fn({[key]:{newValue:data[key]}},'local');
@@ -81,7 +81,7 @@ export async function checkCache(send, evaluate) {
     `);
     const css = readFileSync(new URL('../extension/excerpts.css',import.meta.url),'utf8');
     await run('document.head.appendChild(document.createElement("style")).textContent='+JSON.stringify(css));
-    for (const file of ['search-input.js','i18n.js','raster.js','convert.js','message-roots.js','outline-cache.js','excerpt-style.js','figure-excerpts.js','excerpts.js','outline.js']) {
+    for (const file of ['search-input.js','context.js','i18n.js','raster.js','convert.js','message-roots.js','outline-cache.js','excerpt-style.js','block-excerpts.js','figure-excerpts.js','excerpts.js','outline.js']) {
       const code = readFileSync(new URL('../extension/'+file,import.meta.url),'utf8');
       await run('((location)=>{'+code+'\n})(route)');
     }
@@ -669,13 +669,14 @@ export async function checkCache(send, evaluate) {
 
   await run("main.scrollTop=main.scrollHeight; restoredReply.prepend('Additional text ')");
   await settle();
-  await run("const span=restoredReply.lastChild; getSelection().setBaseAndExtent(span,0,span,span.length); rejectWrites=true");
+  await run("const span=restoredReply.lastChild; getSelection().setBaseAndExtent(span,0,span,span.length); rejectWrites='Unavailable'");
   await wait(240);
   assert.equal(await run("document.querySelector('[data-refined-chatgpt-excerpt]').textContent"),'删除摘记');
   await press(save);
   assert.equal((await storageRows()).length,3);
   assert.deepEqual(await marks('refined-chatgpt-excerpt-wavy-purple'),['Selected sentence']);
-  assert.match(await run("document.querySelector('[data-refined-chatgpt-excerpt]').textContent"),/删除失败/);
+  assert.equal(await run("document.querySelector('[data-refined-chatgpt-excerpt]').textContent"),'重试删除');
+  assert.match(await run("document.querySelector('[data-refined-chatgpt-excerpt-error]').textContent"),/删除失败.*重试/);
   await run('rejectWrites=false');
   await press(save);
   assert.deepEqual(await marks('refined-chatgpt-excerpt-wavy-purple'),[]);
@@ -1023,10 +1024,11 @@ export async function checkCache(send, evaluate) {
   await settle();
   assert.deepEqual(await run('states()'),['false','true']);
   assert.deepEqual(await marks(),[]);
-  // 图表容器可能裁掉上方的提示文字，不能让提示的阴影单独留在工具栏里。
+  // 提示应在图表的裁剪区外完整显示，工具栏内不残留伪元素。
   await send('Input.dispatchMouseEvent',{type:'mouseMoved',...await point('#chart2 '+bookmark)});
   await settle();
-  assert.equal(await run(`getComputedStyle(chart2.querySelector('${bookmark}:hover'),'::after').boxShadow`),'none');
+  assert.equal(await run(`getComputedStyle(chart2.querySelector('${bookmark}:hover'),'::after').content`),'none');
+  assert.equal(await run("document.querySelector('[data-refined-chatgpt-figure-tip]:popover-open')?.textContent"),'删除图表摘记');
   await run(`
     const nativeOptions = chart2.querySelector('[aria-label="Diagram options"]');
     nativeOptions.remove();
@@ -1254,7 +1256,7 @@ export async function checkCache(send, evaluate) {
   await press(bookmark);
   assert.deepEqual(await storageRows(),imageRows);
   assert.deepEqual(await run('states()'),['false']);
-  assert.equal(await run(`document.querySelector('${bookmark}').dataset.figureStatus`),'摘记未保存，点击重试');
+  assert.match(await run(`document.querySelector('${bookmark}').dataset.figureStatus`),/未保存.*空间已满.*摘记列表/);
   await run('rejectWrites=false');
   await press(bookmark);
   assert.equal((await storageRows())[0].preview,null);
@@ -1270,4 +1272,364 @@ export async function checkCache(send, evaluate) {
   assert.deepEqual(await run('states()'),[]);
   assert.deepEqual(await storageRows(),imageRows);
   console.log('PASS 生成图片入口避开放大按钮与用户上传图，不存原始地址，写入失败可重试，无缩略图仍可定位');
+
+  // 整表测试。水平滚动区和操作行并列，原生复制、展开和文字摘记各自独立。
+  await mount(4,true);
+  await run("chrome.storage.local.set({'excerpts:v1:topic-a':[]})");
+  const tables = `
+    const reply = document.querySelector('${ref}');
+    reply.dataset.messageId='answer-6';
+    reply.parentElement.style.height='auto';
+    let copied=0;
+    const fixture=trustedTypes.createPolicy('test-table',{createHTML:html=>html});
+    function makeTable(id,name) {
+      const panel=document.createElement('div');
+      panel.id=id;
+      panel.setAttribute('data-markdown-table','');
+      panel.style.cssText='position:relative;padding-top:42px;margin-bottom:8px';
+      panel.innerHTML=fixture.createHTML('<div data-horizontal-scroll style="overflow-x:auto"><table style="min-width:800px;text-align:left">'+
+        '<thead><tr><th>指标</th><th>上海</th><th>北京</th><th>杭州</th></tr></thead>'+
+        '<tbody><tr><td>延迟</td><td>20 ms</td><td>18 ms</td><td>16 ms</td></tr>'+
+        '<tr><td>请求数</td><td>120</td><td>95</td><td>84</td></tr>'+
+        '<tr><td>状态</td><td>正常</td><td>正常</td><td>跨区域网络监控的最新结果为<code>'+name+'</code><span hidden>SECRET</span></td></tr></tbody></table></div>'+
+        '<div data-block-actions data-markdown-copy style="position:absolute;right:0;top:0;display:flex">'+
+        '<div style="display:flex"><button aria-label="复制表格">复制</button><button aria-label="展开表格">展开</button></div></div>');
+      panel.querySelector('button').onclick=()=>copied++;
+      return panel;
+    }
+    const first=makeTable('north','正常'),second=makeTable('south','待复查');
+    reply.replaceChildren(first,second);
+    second.firstChild.scrollLeft=30;
+    main.scrollTop=main.scrollHeight;
+    const states=()=>Array.from(reply.querySelectorAll('${bookmark}'),b=>b.ariaPressed);
+  `;
+  const tableBtn = '#south '+bookmark;
+  await run(tables);
+  await settle();
+  assert.deepEqual(await run('states()'),['false','false']);
+  assert.ok(await run(`second.querySelector('[data-block-actions] ${bookmark}').nextSibling.ariaLabel==='复制表格' &&
+    !second.querySelector('table ${bookmark}') && second.firstChild.scrollLeft===30`));
+  await press('#south [aria-label="复制表格"]');
+  assert.equal(await run('copied'),1);
+  await press(tableBtn);
+  assert.deepEqual(await run('states()'),['false','true']);
+  const [savedTable] = await storageRows();
+  assert.deepEqual([savedTable.kind,savedTable.chapter.id],['table','A-6']);
+  assert.match(savedTable.text,/表格 · 4 × 4\n指标\t上海\t北京\t杭州[\s\S]*待复查$/);
+  assert.equal(await run('copied'),1);
+  await mount(4,true);
+  await run(tables);
+  await settle();
+  assert.deepEqual(await run('states()'),['false','true']);
+  // 操作行延迟重建时保留书签，随后迁入原位置。
+  await run("const tools=second.lastChild; tools.remove()");
+  await settle();
+  assert.ok(await run("!!second.querySelector('[data-refined-chatgpt-figure=overlay]')"));
+  await run("second.append(tools);main.scrollTop=0");
+  await settle();
+  assert.deepEqual(await run('states()'),['false','true']);
+  ui=await outlineControls(send,settle);
+  await ui.click('.excerpts');
+  assert.equal(await ui.read('$(".table-preview").children.length'),3);
+  await send('Input.insertText',{text:'待复查'});
+  await settle();
+  assert.equal(await ui.read('$(".table-preview mark").textContent'),'待复查');
+  assert.ok(await ui.read('$(".table-preview mark").parentElement.textContent.startsWith("…")'));
+  assert.ok(await ui.read('$(".table-preview").textContent.includes("杭州")'));
+  await ui.move('.quote.table');
+  assert.equal(await ui.read('$(".quote-full .table-preview").children.length'),4);
+  assert.ok(await ui.read('$(".quote-full mark").parentElement.textContent.startsWith("跨区域")'));
+  await ui.click('.quote.table');
+  await wait(480);
+  assert.deepEqual(await run('[first,second].map(p=>p.querySelector("table").getAnimations().length)'),[0,1]);
+  await run('getSelection().selectAllChildren(second.querySelector("code"))');
+  await wait(240);
+  await press(save);
+  await run('getSelection().removeAllRanges()');
+  await settle();
+  assert.deepEqual(await marks(),['待复查']);
+  await press(tableBtn);
+  assert.deepEqual(await run('states()'),['false','false']);
+  assert.deepEqual((await storageRows()).map(r=>r.text),['待复查']);
+  assert.deepEqual(await marks(),['待复查']);
+  console.log('PASS 横向表格、工具栏重建、跨刷新搜索末行末列、悬停完整表格、跳回原表及独立保存单元格文字');
+
+  await run('reply.dataset.streaming="true"');
+  await press(tableBtn);
+  await run(`
+    const body=second.querySelector('tbody');
+    body.append(body.rows[0].cloneNode(true));
+    delete reply.dataset.streaming;
+    second.replaceWith(second.cloneNode(true));
+    main.scrollTop=main.scrollHeight;
+  `);
+  await settle();
+  assert.deepEqual(await run('states()'),['false','true']);
+  assert.equal((await storageRows())[0].text,savedTable.text);
+  await press(tableBtn);
+  assert.deepEqual(await run('states()'),['false','false']);
+  console.log('PASS 生成时摘记整表，追加表格行及节点重建后仍匹配原表，保存的快照不被改写');
+
+  await run("chrome.storage.local.set({'excerpts:v1:topic-a':[]})");
+  await run(`
+    reply.innerHTML=fixture.createHTML(
+      '<div data-code-block data-markdown-copy="code-block" data-language="json" style="overflow:clip;border-radius:24px;border:1px solid #ddd;background:#eee">'+
+      '<div style="position:sticky;top:0;height:48px;display:flex;align-items:center;justify-content:flex-end;padding-right:6px">'+
+      '<div data-code-block-controls style="display:flex;gap:1px">'+
+      '<button style="width:36px;height:36px" aria-label="Wrap">↵</button>'+
+      '<button style="width:36px;height:36px" aria-label="Copy code">⧉</button></div></div>'+
+      '<code>{\\n  "hits": 12\\n}</code></div>'+
+      '<div data-math-display="true" data-math-source="x+y" style="text-align:center;padding:10px">'+
+      '<span class="katex-display"><span class="katex"><math display="block"><mi>x</mi><mo>+</mo><mi>y</mi></math></span></span></div>'+
+      '<div><a download="summary.csv" href="sandbox:/mnt/data/summary.csv?secret=TOKEN">下载</a></div>'+
+      '<div><audio aria-label="朗读" controls></audio></div>'+
+      '<div><video aria-label="演示" controls width="220" height="90"></video></div>'+
+      '<div><canvas width="180" height="80" aria-label="访问量"></canvas></div>'+
+      '<div><svg role="img" width="180" height="80"><title>趋势</title><rect width="80" height="60"/></svg></div>'+
+      '<a href="https://example.test">普通链接</a><code>inline</code><span data-math-display="false">x</span>'+
+      '<span data-testid="chatgpt-citation"><a download href="https://example.test"><svg role="img" width="98" height="98"></svg></a></span>'+
+      '<div data-code-block><div class="cm-content"><div class="cm-line">partial</div><div class="cm-gap"></div></div></div>'+
+      '<button><svg role="img" width="98" height="98"></svg></button>');
+    reply.querySelector('canvas').getContext('2d').fillRect(0,0,48,48);
+    main.scrollTop=main.scrollHeight;
+  `);
+  await settle();
+  assert.deepEqual(await run(`Array.from(reply.querySelectorAll('${bookmark}'),b=>b.dataset.figureKind)`),
+    ['code','formula','file','audio','video','chart','chart']);
+  assert.ok(await run(`reply.querySelector('[data-code-block-controls] ${bookmark}').nextSibling.ariaLabel==='Copy code'`));
+  const codeBtn = '[data-figure-kind=code]';
+  const hoverTool = async selector => {
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',...await point(selector)});
+    await settle();
+  };
+  await run(`
+    const codeButton=reply.querySelector('${codeBtn}');
+    const codePanel=codeButton.closest('[data-code-block]');
+    const toolTip=()=>document.querySelector('[data-refined-chatgpt-figure-tip]:popover-open');
+    codePanel.scrollIntoView({block:'center'});
+  `);
+  await settle();
+  await hoverTool(codeBtn);
+  assert.equal(await run('toolTip()?.textContent'),'摘记代码块');
+  assert.ok(await run(`toolTip().getBoundingClientRect().bottom <= codePanel.getBoundingClientRect().top &&
+    getComputedStyle(toolTip()).pointerEvents==='none' && !codePanel.contains(toolTip()) &&
+    [...codeButton.parentElement.children].every(b=>b.offsetHeight===36 && b.offsetWidth===36)`));
+  // 在气泡的内边距命中实际绘制层，避免矩形尺寸正常但整段文字被宿主裁掉。
+  const tipPoint=await run('(()=>{const r=toolTip().getBoundingClientRect();return {x:Math.round(r.left+8),y:Math.round(r.top+r.height/2)}})()');
+  const {backendNodeId}=await send('DOM.getNodeForLocation',{...tipPoint,ignorePointerEventsNone:true});
+  assert.ok((await send('DOM.describeNode',{backendNodeId})).node.attributes.includes('data-refined-chatgpt-figure-tip'));
+  await hoverTool('[aria-label="Wrap"]');
+  assert.equal(await run('toolTip()'),null);
+  await run('codePanel.scrollIntoView({block:"start"});codeButton.previousElementSibling.focus()');
+  await settle();
+  for (const type of ['keyDown','keyUp']) await send('Input.dispatchKeyEvent',{type,key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+  await settle();
+  assert.ok(await run(`document.activeElement===codeButton && toolTip()?.getBoundingClientRect().top >=
+    codeButton.getBoundingClientRect().bottom && toolTip().getBoundingClientRect().right <= main.getBoundingClientRect().right`));
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});
+  assert.equal(await run('toolTip()'),null);
+  console.log('PASS 代码块裁剪区外绘制完整提示，原生操作不受阻，键盘聚焦时避让顶部，移开和 Esc 关闭');
+  const blockButtons = ['[data-figure-kind=code]','[data-math-display=true]','a[download]','audio','video','canvas','svg[role=img]'];
+  for (const selector of blockButtons) {
+    const button = selector===blockButtons[0] ? selector : selector+' + '+bookmark;
+    await run(`reply.querySelector('${selector}').scrollIntoView({block:'center'})`);
+    await settle();
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',...await point(selector)});
+    await settle();
+    const {x,y} = await point(button);
+    assert.ok(await run(`document.elementFromPoint(${x},${y})===document.querySelector('${button}')`),selector);
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+    await press(button);
+    await settle();
+    if (selector === codeBtn) assert.equal(await run('toolTip()?.textContent'),'已摘记');
+  }
+  const blockRows = await storageRows();
+  assert.deepEqual(blockRows.map(row=>row.kind),['chart','chart','video','audio','file','formula','code']);
+  assert.equal(blockRows.at(-1).text,'代码块 · json\n{\n  "hits": 12\n}');
+  assert.equal(blockRows[5].text,'公式\nx+y');
+  assert.equal(blockRows[4].text,'文件 · summary.csv');
+  assert.doesNotMatch(JSON.stringify(blockRows),/TOKEN|sandbox:|partial|普通链接/);
+  assert.deepEqual(await run('states()'),Array(7).fill('true'));
+  await ui.click('.excerpts');
+  await send('Input.insertText',{text:'访问量'});
+  await settle();
+  assert.equal(await ui.read('$(".figure mark").textContent'),'访问量');
+  await ui.click('.figure');
+  await wait(380);
+  assert.deepEqual(await run('["canvas","svg[role=img]"].map(s=>reply.querySelector(s).getAnimations().length)'),[1,0]);
+  console.log('PASS 独立公式、代码块、音视频、生成文件和两种绘图分别保存，跳转不串图，排除行内、图标、引用和部分加载的代码');
+
+  // 同一段跨标题、引用和列表的选区，分别验证临时失败、空间不足与失效标签页。
+  await mount(4,true);
+  await run(`
+    chrome.storage.local.set({'excerpts:v1:topic-a':[]});
+    const answer=document.querySelector('${ref}');
+    const html=trustedTypes.createPolicy('test-error',{createHTML:v=>v});
+    answer.innerHTML=html.createHTML('<h3>2.1 行动预测</h3><p>优先回答</p><blockquote>选择工具</blockquote><ul><li>第一项</li><li>第二项</li></ul>');
+    const selectAnswer=()=>getSelection().selectAllChildren(answer);
+    const button=()=>document.querySelector('${save}');
+    const errorTip=()=>document.querySelector('[data-refined-chatgpt-excerpt-error]');
+    const native=document.createElement('div');
+    native.style.cssText='position:fixed;display:flex;left:250px;top:'+(answer.getBoundingClientRect().top-36)+'px';
+    native.append(document.createElement('button'));
+    native.firstChild.textContent='询问 ChatGPT';
+    document.body.append(native);
+    rejectWrites='Unavailable';
+    selectAnswer();
+  `);
+  await wait(210);
+  const pickStyle = async selector => {
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:10,y:10});
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',...await point(save)});
+    await settle();
+    await (await outlineControls(send,settle,'[data-refined-chatgpt-palette]')).click(selector);
+  };
+  const original = await run('getSelection().toString()');
+  await pickStyle('[data-line=wavy]');
+  assert.ok(await run(`native.firstChild===button() && button().textContent==='重试' &&
+    errorTip().matches(':popover-open') && errorTip().getBoundingClientRect().bottom <= button().getBoundingClientRect().top`));
+  assert.match(await run('errorTip().textContent'),/未保存.*选区和样式/);
+  assert.equal(await run('getSelection().toString()'),original);
+  assert.deepEqual(await storageRows(),[]);
+  await press(save);
+  assert.match(await run('errorTip().textContent'),/仍失败.*刷新/);
+  await run('rejectWrites=false');
+  await press(save);
+  assert.ok(await run("!errorTip() && button().textContent==='已摘记'"));
+  assert.deepEqual((await storageRows()).map(row=>[row.text,row.line]),[[original,'wavy']]);
+  await run('getSelection().removeAllRanges();native.remove()');
+  await settle();
+  await run("rejectWrites='Resource::kQuotaBytes quota exceeded'; selectAnswer()");
+  await wait(200);
+  await pickStyle('[data-color=pink]');
+  assert.match(await run('errorTip().textContent'),/样式未保存.*空间已满/);
+  assert.equal((await storageRows())[0].color,'green');
+  await run('rejectWrites=false');
+  await press(save);
+  assert.deepEqual((await storageRows()).map(row=>[row.line,row.color]),[['wavy','pink']]);
+  assert.ok(await run("!errorTip() && button().textContent==='样式已保存'"));
+  await press(save,2);
+  assert.equal((await storageRows()).length,1);
+  console.log('PASS 原生菜单跨段摘记失败保留选区和笔型，连续失败提示升级，独立菜单重试改色不会误删');
+
+  await run(`
+    getSelection().removeAllRanges();
+    chrome.i18n.getUILanguage=()=> 'en';
+    window.dispatchEvent(new Event('languagechange'));
+    let attempts=0;
+    chrome.storage.local.get=()=>{attempts++; throw Error('Extension context invalidated.')};
+  `);
+  await settle();
+  await run("getSelection().selectAllChildren(answer.querySelector('h3'))");
+  await wait(200);
+  await press(save);
+  assert.match(await run('button().ariaLabel'),/disconnected.*drafts.*refresh this tab/i);
+  assert.ok(await run("button().ariaDisabled==='true' && errorTip().getAttribute('role')==='alert'"));
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});
+  await send('Emulation.setDeviceMetricsOverride',{width:310,height:520,deviceScaleFactor:1,mobile:false});
+  await settle();
+  assert.ok(await run(`(()=>{
+    const tip=errorTip(),box=tip.getBoundingClientRect(),control=button().getBoundingClientRect();
+    return box.left>=0 && box.right<=innerWidth && box.top>=0 && box.bottom<=innerHeight &&
+      (box.bottom<=control.top || box.top>=control.bottom) && tip.scrollWidth<=tip.clientWidth &&
+      getComputedStyle(tip).backgroundColor==='rgb(50, 50, 52)';
+  })()`));
+  const attemptsBefore=await run('attempts');
+  await press(save);
+  assert.equal(await run('attempts'),attemptsBefore);
+  assert.equal((await storageRows()).length,1);
+  await run('getSelection().removeAllRanges()');
+  await settle();
+  assert.ok(await run('!button() && !errorTip()'));
+  await send('Emulation.setEmulatedMedia',{features:[]});
+  await send('Emulation.setDeviceMetricsOverride',{width:1380,height:820,deviceScaleFactor:1,mobile:false});
+  console.log('PASS 扩展失效的旧标签提示保留草稿并刷新当前页，不重复写入，取消选区后提示消失');
+
+  // 新版首轮思考。动画结束时可见的说明保留 Markdown 属性，正式回答开始后折叠。
+  await mount(1,true);
+  await run(`
+    const buildTurn=()=>{
+      visit('/c/first-turn',1);
+      const article=main.querySelector('article');
+      article.style.height='auto';
+      article.dataset.turnKey='first';
+      article.dataset.talvtTurnState='in_progress';
+      const fixture=trustedTypes.createPolicy('think',{createHTML:v=>v});
+      article.innerHTML=fixture.createHTML('<div data-turn-transcript><div data-chatgpt-user-message>比较两种方案</div>'+
+        '<div id="history"><div data-transcript-key="chatgpt-reasoning-group-0-1">'+
+        '<div data-selected-text-overlay-target data-markdown-text-style="assistant-message"><p id="thought">比较两个指标</p></div></div></div>'+
+        '<div data-turn-response="delegated"><p id="tool">正在搜索 14 个网站</p></div>'+
+        '<button data-turn-disclosure-button aria-expanded="false">思考了 20 秒</button>'+
+        '<div data-turn-response="answer"><div data-chatgpt-assistant-response><p id="body">比较两个指标</p></div></div></div>');
+      main.scrollTop=main.scrollHeight;
+      const history=article.querySelector('#history'), disclosure=article.querySelector('button');
+      const toggle=open=>{
+        history.dataset.historySection='recap:initial';
+        history.dataset.open=String(open);
+        history.inert=!open;
+        history.ariaHidden=String(!open);
+        history.style.display=open?'block':'none';
+        disclosure.ariaExpanded=String(open);
+      };
+      disclosure.onclick=()=>{opens++;setTimeout(()=>toggle(true),70)};
+      return toggle;
+    };
+    let opens=0;
+    const toggle=buildTurn();
+    const select=id=>getSelection().selectAllChildren(document.getElementById(id));
+    const ask=document.createElement('button');
+    const menu=document.createElement('div');
+    menu.dataset.selectionPopup='';
+    menu.style.cssText='display:flex;position:fixed;left:340px;top:'+(document.querySelector('#thought').getBoundingClientRect().top-35)+'px';
+    ask.textContent='询问 ChatGPT';
+    menu.append(ask);
+    document.body.append(menu);
+    select('thought');
+  `);
+  await wait(220);
+  assert.ok(await run("ask.previousElementSibling?.textContent==='摘记'"));
+  await press(save);
+  const thoughtRows = () => run("state()['excerpts:v1:first-turn']");
+  const [thinking] = await thoughtRows();
+  assert.equal(thinking.text,'比较两个指标');
+  assert.equal(thinking.thought,1);
+  assert.doesNotMatch(JSON.stringify(thinking),/正在搜索/);
+  const markedIds = () => run("Array.from(CSS.highlights.get('refined-chatgpt-excerpt-highlight-green')||[],r=>r.startContainer.parentElement.id)");
+  assert.deepEqual(await markedIds(),['thought']);
+  await run("menu.remove();select('tool')");
+  await wait(190);
+  assert.equal(await run(`!!document.querySelector('${save}')`),false);
+  await run(`
+    toggle(false);
+    getSelection().removeAllRanges();
+    document.querySelector('[data-transcript-key]').dataset.transcriptKey='chatgpt-reasoning-group-0';
+    main.querySelector('article').dataset.talvtTurnState='complete';
+  `);
+  await settle();
+  assert.deepEqual(await markedIds(),[]);
+  assert.equal(await run('opens'),0);
+  await run("select('body')");
+  await wait(190);
+  assert.equal(await run(`document.querySelector('${save}').textContent`),'摘记');
+  await press(save);
+  assert.equal((await thoughtRows()).length,2);
+  await run('getSelection().removeAllRanges()');
+  await settle();
+  ui=await outlineControls(send,settle);
+  await ui.click('.excerpts');
+  assert.equal(await ui.read('$(".quote .thought").textContent'),'思考');
+  await send('Input.insertText',{text:'思考'});
+  await settle();
+  assert.equal(await ui.read('$(".count").textContent'),'1/2');
+  await ui.click('.quote');
+  await wait(650);
+  assert.equal(await run('opens'),1);
+  assert.deepEqual((await markedIds()).sort(),['body','thought']);
+  await run("select('thought')");
+  await wait(190);
+  assert.equal(await run(`document.querySelector('${save}').textContent`),'删除摘记');
+  await press(save);
+  assert.deepEqual(await markedIds(),['body']);
+  assert.equal((await thoughtRows()).length,1);
+  console.log('PASS 思考说明可从原生菜单摘记，折叠后保留并按需展开，搜索和删除不影响同文正式回答');
 }

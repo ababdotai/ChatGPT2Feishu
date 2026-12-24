@@ -1,15 +1,17 @@
-// 每张图独立定位。工具栏随宿主重建，缩略图只在用户点击时从已渲染的内容生成。
+// 整块摘记共用定位、工具栏和保存逻辑。缩略图只在用户点击时从已渲染的内容生成。
 (() => {
   'use strict';
   const {t} = globalThis.RefinedChatGPTI18n;
-  const {prompt,assistant,nonBody} = globalThis.RefinedChatGPTMessages;
+  const {prompt,assistant,nonBody,isStreaming,viewport} = globalThis.RefinedChatGPTMessages;
   const {chartSelector,chartOptions,chartVisual,diagramLabels,pendingMermaid} = globalThis.RefinedChatGPTCopy;
-  const excluded = [prompt,nonBody,'nav,dialog,[hidden],[inert],[aria-hidden="true"],[role="menu"],.katex,mjx-container'].join(',');
+  const blocks = globalThis.RefinedChatGPTBlocks;
+  const excluded = [prompt,nonBody,'nav,dialog,[hidden],[inert],[aria-hidden="true"],[role="menu"],.katex'].join(',');
   const chart = chartSelector + ',svg[id*="mermaid"],svg[aria-roledescription^="flowchart"]';
   const block = '[data-markdown-copy="code-block"]';
-  const media = chart + ',img,' + chartOptions;
-  const candidates = media + ',' + block;
+  const images = chart + ',img,' + chartOptions;
+  const candidates = images + ',' + blocks.selector;
   const marker = 'data-refined-chatgpt-figure';
+  let anchorId = 0;
   const imagePanel = '[data-generated-image],[data-image-gen],[data-testid*="image-gen"]';
   const options = /^(?:图表选项|圖表選項|图片选项|圖片選項|(?:diagram|chart|image) options)$/i;
 
@@ -30,6 +32,10 @@
       key = node.dataset.fileId || url.searchParams.get('id') ||
         (url.protocol === 'data:' ? url.pathname.slice(-512) : url.protocol === 'blob:' ? label : url.pathname);
     }
+    return hash(key);
+  }
+
+  function hash(key) {
     let value = 0;
     for (let i = 0; i < key.length; i++) value = (Math.imul(value,31) + key.charCodeAt(i)) | 0;
     return value;
@@ -46,14 +52,17 @@
 
   function panels(threadNodes,includePending) {
     const results = new Map();
-    for (const el of threadNodes(includePending ? candidates : media)) {
+    for (const el of threadNodes(candidates)) {
       let root = el.closest(assistant);
       if (!root || el.closest(excluded) || el.parentElement.closest(chart)) continue;
       while (root.parentElement?.closest(assistant)) root = root.parentElement.closest(assistant);
       // 离屏时整张图可能被换成代码块。占位块参与排序和探测，不注入按钮或当成已找到的图。
-      if (!el.matches(media)) {
-        if (!el.querySelector(chart) && pendingMermaid(el)?.pending) {
+      if (!el.matches(images)) {
+        if (includePending && el.matches(block) && !el.querySelector(chart) && pendingMermaid(el)?.pending) {
           results.set(el,{root,node:el,kind:'diagram',pending:true});
+        } else if (!results.has(el)) {
+          const item = blocks.identify(el,root);
+          if (item) results.set(el,{...item,block:true});
         }
         continue;
       }
@@ -78,15 +87,20 @@
     return results.values();
   }
 
-  function figures(threadNodes,position) {
+  function figures(threadNodes,position,kinds,rows) {
     const items = [...panels(threadNodes,!!position)];
     if (!position) return items;
     const counts = new Map();
     for (const item of items) {
       const {root,node,panel,kind,pending} = item;
+      if (!kinds.has(kind)) continue;
+      const target = {...position(item),kind};
+      // 长对话中的表格和代码块可能很大，只读取有同类摘记的回答。
+      if (item.block && rows && !rows.some(row => row.kind === kind && sameReply(row,target))) continue;
+      const snapshot = item.block && blocks.snapshot(item);
+      if (item.block && !snapshot) continue;
       if (!counts.has(root)) counts.set(root,{diagrams:0,pending:0,offsets:new Map()});
       const group = counts.get(root);
-      const target = {...position(item),kind};
       item.target = target;
       if (kind === 'diagram') {
         target.diagramIndex = group.diagrams++;
@@ -96,14 +110,22 @@
         group.pending++;
         continue;
       }
-      const label = (kind === 'image' ? node.alt : diagramLabels(node) || node.querySelector('title')?.textContent ||
-        node.getAttribute('aria-label') || node.alt || '').replace(/\s+/g,' ').trim();
-      target.signature = signature(node,panel,label);
+      if (snapshot) {
+        item.index = group.offsets.get(kind) || 0;
+        group.offsets.set(kind,item.index+1);
+        target.signature = hash(snapshot.key);
+        target.text = snapshot.text;
+      } else {
+        const label = (kind === 'image' ? node.alt : diagramLabels(node) || node.querySelector('title')?.textContent ||
+          node.getAttribute('aria-label') || node.alt || '').replace(/\s+/g,' ').trim();
+        target.signature = signature(node,panel,label);
+        const caption = label.replace(/(?:https?:\/\/|data:|blob:)\S+/gi,'').trim();
+        target.text = t(kind+'Label') + (caption ? ' · '+caption.slice(0,500) : '');
+      }
       const name = kind + target.signature;
       target.offset = group.offsets.get(name) || 0;
       group.offsets.set(name,target.offset + 1);
-      const caption = label.replace(/(?:https?:\/\/|data:|blob:)\S+/gi,'').trim();
-      target.text = t(kind+'Label') + (caption ? ' · '+caption.slice(0,500) : ' '+(target.offset+1));
+      if (target.text === t(kind+'Label')) target.text += ' '+((item.index ?? target.offset)+1);
     }
     return items;
   }
@@ -121,7 +143,14 @@
     let nearest, distance = Infinity;
     for (const item of items) {
       const {target,pending,pendingBefore = 0} = item;
-      if (row.kind !== target.kind || !sameReply(row,target)) continue;
+      if (!target || row.kind !== target.kind || !sameReply(row,target)) continue;
+      // 生成中保存的表格或代码只保留点击时的快照。后续追加内容仍能回跳，改写已有内容则不猜测。
+      if (row.streamIndex != null) {
+        if (row.streamIndex !== item.index) continue;
+        const body = text => text.slice(text.indexOf('\n')+1);
+        if (body(target.text).startsWith(body(row.text))) return item;
+        continue;
+      }
       if (!pending && row.signature !== target.signature) continue;
       if (row.diagramIndex != null) {
         if (target.diagramIndex === row.diagramIndex) return item;
@@ -152,16 +181,65 @@
       return {...identity(root),answer:true,top,chapter:chapterFor(root)};
     }
     function locate(row) {
-      const item = match(row,figures(threadNodes,position));
+      const item = match(row,figures(threadNodes,position,new Set([row.kind]),[row]));
       if (!item) return;
       const {node,root,pending} = item;
       return {node,root,pending,container:scrollParent(root)};
     }
 
+    // 代码块等宿主会裁剪子元素。提示放在浏览器顶层，保持宿主的圆角和滚动行为。
+    const tip = document.createElement('span');
+    tip.setAttribute('data-refined-chatgpt-figure-tip','');
+    tip.popover = 'manual';
+    let owner, tipTimer;
+    function dismissTip() {
+      if (!owner) return;
+      clearTimeout(tipTimer);
+      delete owner.dataset.figureStatus;
+      owner = null;
+      tip.remove();
+    }
+    function showTip(button,status,duration = 1500) {
+      if (signal.aborted || !button.isConnected) return;
+      if (owner !== button) dismissTip();
+      const root = button.closest(assistant) || button;
+      const pane = viewport(scrollParent(root),root);
+      const box = button.getBoundingClientRect();
+      if (!box.width || box.bottom <= pane.top || box.top >= pane.bottom || pane.width < 40) return dismissTip();
+      owner = button;
+      if (status) {
+        button.dataset.figureStatus = status;
+        clearTimeout(tipTimer);
+        tipTimer = setTimeout(() => {
+          delete button.dataset.figureStatus;
+          if (button.matches(':hover,:focus-visible')) showTip(button);
+          else dismissTip();
+        },duration);
+      }
+      tip.textContent = button.dataset.figureStatus || button.ariaLabel;
+      tip.style.maxWidth = Math.min(340,pane.width-12)+'px';
+      if (!tip.isConnected) {
+        document.body.append(tip);
+        tip.showPopover();
+      }
+      const {width,height} = tip.getBoundingClientRect();
+      const left = (box.left+box.right-width)/2;
+      const gap = 10;
+      const above = box.top-height-gap;
+      const top = above >= pane.top+4 ? above : box.bottom+gap;
+      if (top+height > pane.bottom-4) return dismissTip();
+      tip.style.left = Math.max(pane.left+6, Math.min(left,pane.right-width-6))+'px';
+      tip.style.top = top+'px';
+    }
+    window.addEventListener('scroll',dismissTip,{capture:true,signal});
+    window.addEventListener('resize',dismissTip,{signal});
+    window.addEventListener('blur',dismissTip,{signal});
+    window.addEventListener('keydown',e => { if (e.key === 'Escape') dismissTip(); },{signal});
+
     async function toggle(button,node) {
       const session = current();
       if (!session || session.path !== location.pathname || button.ariaBusy === 'true') return;
-      const items = figures(threadNodes,position);
+      const items = figures(threadNodes,position,new Set([button.dataset.figureKind]));
       const item = items.find(entry => entry.node === node && !entry.pending);
       if (!item) return;
       const selected = row => match(row,items) === item;
@@ -170,17 +248,26 @@
       try {
         if (saved) await remove(saved.uid);
         else {
-          const preview = await globalThis.RefinedChatGPTRaster.diagram(node,{thumbnail:true}).catch(() => null);
+          if (!item.target) {
+            showTip(button,t('incompleteCode'));
+            return;
+          }
+          const raster = globalThis.RefinedChatGPTRaster;
+          let preview;
+          if (item.kind === 'formula') preview = await raster.formula(node,true,{thumbnail:true}).catch(() => null);
+          else if (!item.block || item.kind === 'chart') preview = await raster.diagram(node,{thumbnail:true}).catch(() => null);
           if (session !== current() || session.path !== location.pathname) return;
-          const row = {uid:crypto.randomUUID(),...item.target,preview};
+          const row = {uid:crypto.randomUUID(),...item.target};
+          if (['table','code'].includes(row.kind) && isStreaming(item.root)) row.streamIndex = item.index;
+          if (preview !== undefined) row.preview = preview;
           await write(rows => rows.some(selected) ? rows : [row,...rows]);
         }
-        button.dataset.figureStatus = t(saved ? 'removedExcerpt' : session.key ? 'savedExcerpt' : 'tabExcerpt');
-      } catch {
-        button.dataset.figureStatus = t(saved ? 'excerptDeleteError' : 'excerptError');
+        showTip(button,t(saved ? 'removedExcerpt' : session.key ? 'savedExcerpt' : 'tabExcerpt'));
+      } catch (error) {
+        const {message} = globalThis.RefinedChatGPTI18n.excerptFailure(error,saved ? 'excerptDeleteError' : 'excerptError');
+        showTip(button,message,6000);
       } finally {
         button.ariaBusy = 'false';
-        setTimeout(() => delete button.dataset.figureStatus,1500);
       }
     }
 
@@ -189,6 +276,11 @@
       button.type = 'button';
       button.setAttribute(marker,'');
       icon(button,'excerpts');
+      button.addEventListener('pointerenter',() => showTip(button));
+      button.addEventListener('focus',() => { if (button.matches(':focus-visible')) showTip(button); });
+      const leave = () => { if (owner === button) dismissTip(); };
+      button.addEventListener('pointerleave',leave);
+      button.addEventListener('blur',leave);
       button.addEventListener('pointerdown',e => e.stopPropagation());
       button.addEventListener('click',e => {
         e.preventDefault();
@@ -200,7 +292,7 @@
 
     function refresh() {
       const rows = current()?.rows.filter(row => row.kind) || [];
-      const items = figures(threadNodes,rows.length ? position : null);
+      const items = figures(threadNodes,rows.length ? position : null,new Set(rows.map(row => row.kind)),rows);
       const marked = new Set(rows.map(row => match(row,items)));
       const seen = new Set();
       for (const item of items) {
@@ -211,8 +303,9 @@
         mounted.set(node,button);
         const saved = marked.has(item);
         button.ariaPressed = String(saved);
-        button.ariaLabel = t((saved ? 'remove' : 'save') + (kind === 'image' ? 'Image' : 'Diagram'));
-        let before = nativeButton(panel,kind);
+        button.dataset.figureKind = kind;
+        button.ariaLabel = t(saved ? 'removeBlock' : 'saveBlock',t(kind+'Label').toLowerCase());
+        let before = item.block ? blocks.toolbar(item) : nativeButton(panel,kind);
         if (before) {
           // 单个原生按钮可能包在提示气泡容器中。保留原生按钮及其事件。
           while (before.parentElement !== panel && before.parentElement.childElementCount === 1 &&
@@ -223,7 +316,9 @@
         } else {
           // 不包裹原图，不向负责放大图片的按钮中嵌套另一个按钮。
           const after = node.closest('button,a,[role="button"]') || node.closest('picture') || node;
-          node.setAttribute('data-refined-figure-anchor','');
+          // 同一滚动区可以有多张表和多幅图，重复的锚点名会把所有按钮叠到最后一张上。
+          if (!button.dataset.figureAnchor) button.dataset.figureAnchor = '--refined-figure-'+(++anchorId);
+          node.setAttribute('data-refined-figure-anchor',button.dataset.figureAnchor);
           button.setAttribute(marker,'overlay');
           if (after.nextElementSibling !== button) after.after(button);
         }
@@ -233,19 +328,41 @@
         button.remove();
         mounted.delete(node);
       }
+      // 宿主克隆旧工具栏时也会复制书签的外观，但新节点上没有点击处理器。
+      const live = new Set(mounted.values());
+      for (const button of threadNodes('['+marker+']')) if (!live.has(button)) button.remove();
+      if (owner && !live.has(owner)) dismissTip();
     }
 
+    let frame;
     const changes = new MutationObserver(records => {
+      let contentChanged = false;
       if (records.some(record => {
-        const target = record.target;
+        const target = record.target.nodeType === Node.TEXT_NODE ? record.target.parentElement : record.target;
+        if (!target) return false;
         if (target.closest('['+marker+']')) return false;
-        if (record.type === 'attributes') return target.matches(candidates) || target.closest(chart) || target.querySelector(media);
-        if (target.closest(chart)) return true;
-        return [...record.addedNodes,...record.removedNodes].some(el => el.nodeType === Node.ELEMENT_NODE &&
-          !el.hasAttribute(marker) && (el.matches(candidates) || el.querySelector(candidates)));
-      })) refresh();
+        if (record.type === 'attributes') return target.matches(candidates) || target.closest(chart) || target.querySelector(candidates);
+        const changed = [...record.addedNodes,...record.removedNodes];
+        if (changed.length && changed.every(el => el.hasAttribute?.(marker))) return false;
+        if (changed.some(el => el.nodeType === Node.ELEMENT_NODE &&
+          (el.matches(candidates) || el.querySelector(candidates)))) return true;
+        if (target.closest(chart+',[data-block-actions],[data-code-block-controls]')) return true;
+        const host = target.closest(blocks.selector+',[data-markdown-table]');
+        if (!host) return false;
+        const button = mounted.get(host);
+        if (record.type === 'characterData' && (!button || !current()?.rows.some(row=>row.kind===button.dataset.figureKind))) return false;
+        contentChanged = true;
+        return false;
+      })) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        refresh();
+      } else if (contentChanged && !frame) {
+        frame = requestAnimationFrame(() => { frame = 0; refresh(); });
+      }
     });
-    changes.observe(scope,{subtree:true,childList:true,attributeFilter:['src','alt','hidden','aria-hidden','aria-label',
+    changes.observe(scope,{subtree:true,childList:true,characterData:true,attributeFilter:['src','alt','hidden','aria-hidden','aria-label',
+      'data-math-display','data-math-source','data-code-block','data-markdown-table','href','download','data-file-id',
       'data-message-id','data-turn-key','data-message-author-role','data-turn-response','data-mermaid-render-status',
       'data-chatgpt-mermaid-preview','data-markdown-copy-text','data-generated-image','data-image-gen']});
     scope.addEventListener('load',e => {
@@ -254,6 +371,8 @@
     },{capture:true,signal});
     window.addEventListener('languagechange',refresh,{signal});
     signal.addEventListener('abort',() => {
+      dismissTip();
+      cancelAnimationFrame(frame);
       changes.disconnect();
       for (const [node,button] of mounted) {
         node.removeAttribute('data-refined-figure-anchor');

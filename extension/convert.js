@@ -731,5 +731,6 @@
   }
 
   globalThis.RefinedChatGPTCopy = Object.freeze({scope, formulaAt, convert, write, CopyError,
+    mathInfo, codePanelSelector, panelSource, literalCode, editorCode, citationSelector,
     chartSelector, chartOptions, chartVisual, diagramLabels, pendingMermaid});
 })();

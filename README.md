@@ -23,7 +23,7 @@ The **answer outline** on the left follows the current reply. Click **1.25 or 1.
 
 **Side chats** have their own navigation. Click the list icon next to **…** to jump to a heading. Use the arrows on the right edge to move between prompts, or hover over the counter to search them. After saving text or a diagram, click the bookmark below the counter to see your excerpts and jump back to the source. Your place in the main chat stays the same.
 
-**Jump back while ChatGPT is still writing.** New headings fade into the outline as they appear in the reply. You can revisit section one while ChatGPT writes section three. If the finished reply has no headings, the outline disappears.
+**Jump back while ChatGPT is still writing.** The outline stays visible while ChatGPT thinks or searches. New headings fade in as they appear in the reply. You can revisit section one while ChatGPT writes section three. If the finished reply has no headings, the outline disappears.
 
 <a href="docs/screenshots/streaming-outline-en.gif">
   <picture>
@@ -38,9 +38,11 @@ The **answer outline** on the left follows the current reply. Click **1.25 or 1.
 
 Choose **Fast** or **Smooth** jumps in **Outline settings**. Width and jump preferences apply across chats. You can pause or clear the cache for just the current chat.
 
-## Save passages and diagrams by prompt
+## Save passages, tables and diagrams by prompt
 
 Select text in a prompt or reply and click **Save excerpt** for a pale green highlight. You can save a passage while the reply is still streaming. The button appears first in ChatGPT’s selection menu or next to the selected text if the menu is absent.
+
+**Spotted a useful line while ChatGPT was thinking?** Select the visible text and save it. Search for **Thinking** in Excerpts to find it again. Clicking the excerpt tries to expand the original thinking summary. If ChatGPT changes or removes that passage, you can still read the text you saved.
 
 Hover over the button to choose a highlight, underline, wavy underline or strikethrough in five colors. Choosing a style or color saves it immediately.
 
@@ -49,6 +51,10 @@ Hover over the button to choose a highlight, underline, wavy underline or strike
 Hover over the **bookmark** to search by prompt or passage. Click a heading to revisit the question, or click an excerpt to jump to the exact phrase. It briefly lights up so you can find it on the page.
 
 Want to keep a flowchart? Click the **bookmark** beside **…** in the diagram toolbar or in the top right of a generated image. It turns blue when saved. Click it again to remove the excerpt. In **Excerpts**, search for a diagram label or image description and click the thumbnail or caption to jump back to the original.
+
+Click the **bookmark** beside **Copy table** to save the whole table. Search for a cell to bring its row and column into the preview. Hover to see the full table or click to jump back to it. You can also highlight text in an individual cell independently.
+
+You can bookmark code blocks, display equations, recognized SVG and Canvas charts, audio, video and generated file links. Hover over an item to find the bookmark when it has no toolbar. Tables and code blocks capture what you see when you click. Search equations by TeX when available. Audio, video and file bookmarks store only a label and location. They cannot recover an expired download.
 
 Long excerpts show the first 60 characters followed by an ellipsis. Hover over a shortened excerpt to read the full passage in a scrollable pop-up. Click either the excerpt or the pop-up to jump to the original text. In **Outline settings → Excerpt preview**, choose a different limit or show the full text. Search checks the entire passage and shows the words around the match.
 
@@ -97,6 +103,8 @@ The local demo shows what the extension copies. Feishu may format it differently
 1. Download [Refined-ChatGPT-v0.7.1.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.7.1/Refined-ChatGPT-v0.7.1.zip) and extract it.
 2. Open `chrome://extensions`, turn on **Developer mode**, select **Load unpacked**, and choose the folder containing `manifest.json`.
 3. Refresh ChatGPT and open a conversation. Controls follow Chrome’s interface language, using Simplified Chinese for Chinese locales and English otherwise. Light and dark themes are supported.
+
+**Can’t save an excerpt after an update?** Copy any unsent drafts and excerpts saved only in this tab. Once the extension has finished reloading, refresh the affected ChatGPT tab, select the passage again and save it. You usually only need to refresh the tab once.
 
 **Try it offline.** Extract the [source ZIP](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.7.1.zip) and open [tests/outline.html](tests/outline.html) in Chrome for navigation and highlighting, or [tests/index.html](tests/index.html) to preview copied content. The demo leaves your system clipboard untouched.
 

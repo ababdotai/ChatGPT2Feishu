@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   function detect() {
-    const ui = globalThis.chrome?.i18n?.getUILanguage?.() || navigator.language || navigator.languages?.[0] || 'en';
+    const ui = globalThis.RefinedChatGPTContext.language() || navigator.language || navigator.languages?.[0] || 'en';
     return /^(zh|yue|cmn)(?:[-_]|$)/i.test(ui) ? 'zh-CN' : 'en';
   }
   let locale = detect();
@@ -13,10 +13,14 @@
     outline: ['对话目录', 'Chat outline'],
     sideOutline: ['侧聊目录', 'Side chat outline'],
     answerOutline: ['回答目录', 'Answer outline'],
+    waitingForHeadings: ['正在生成，标题会在这里出现', 'Headings will appear as the answer takes shape.'],
+    thoughtLabel: ['思考', 'Thinking'],
+    thoughtMissing: ['原思考内容暂时无法展开，摘记仍保留', 'The original thinking text is unavailable. Your excerpt is still saved.'],
     showAnswerOutline: ['展开回答目录', 'Show answer outline'],
     hideAnswerOutline: ['收起回答目录', 'Collapse answer outline'],
     excerptStyle: ['划线样式', 'Annotation style'],
-    styleError: ['样式未保存，请重试', 'Style not saved. Try again.'],
+    styleError: ['样式未保存', 'Style not saved'],
+    styleSaved: ['样式已保存', 'Style saved'],
     highlight: ['高亮', 'Highlight'],
     underline: ['下划线', 'Underline'],
     wavy: ['波浪线', 'Wavy underline'],
@@ -27,18 +31,34 @@
     green: ['绿色', 'Green'],
     yellow: ['黄色', 'Yellow'],
     saveExcerpt: ['摘记', 'Save excerpt'],
-    saveDiagram: ['摘记图表', 'Save diagram'],
-    saveImage: ['摘记图片', 'Save image'],
-    removeDiagram: ['删除图表摘记', 'Remove diagram excerpt'],
-    removeImage: ['删除图片摘记', 'Remove image excerpt'],
+    saveBlock: ['摘记{}', 'Save {}'],
+    removeBlock: ['删除{}摘记', 'Remove {} excerpt'],
+    tableLabel: ['表格', 'Table'],
+    codeLabel: ['代码块', 'Code block'],
+    formulaLabel: ['公式', 'Equation'],
+    fileLabel: ['文件', 'File'],
+    audioLabel: ['音频', 'Audio'],
+    videoLabel: ['视频', 'Video'],
+    chartLabel: ['图表', 'Chart'],
     diagramLabel: ['图表', 'Diagram'],
     imageLabel: ['图片', 'Image'],
     figureMissing: ['原图未加载或已变更，摘记仍保留', 'The original image is unavailable or has changed. Your excerpt is still saved.'],
+    blockMissing: ['原内容未加载或已变更，摘记仍保留', 'The original content is unavailable or has changed. Your excerpt is still saved.'],
+    locatingBlock: ['正在定位原内容…', 'Locating original content…'],
     savedExcerpt: ['已摘记', 'Saved'],
     tabExcerpt: ['已摘记到本页', 'Saved in this tab'],
-    excerptError: ['摘记未保存，点击重试', 'Could not save. Retry'],
-    excerptReadError: ['暂时无法读取摘记', 'Could not load excerpts'],
-    excerptDeleteError: ['摘记删除失败，请重试', 'Could not remove excerpt. Try again.'],
+    excerptError: ['摘记未保存', 'Excerpt not saved'],
+    excerptReadError: ['暂时无法读取摘记，请保留草稿后刷新本页', 'Could not load excerpts. Save any drafts and refresh this tab.'],
+    excerptDisconnected: ['扩展连接已失效。请先保留草稿，再刷新当前标签页重试。', 'Extension disconnected. Save any drafts, then refresh this tab and try again.'],
+    excerptFull: ['扩展存储空间已满。请在摘记列表中删除不需要的摘记后重试。', 'Extension storage is full. Remove unneeded excerpts and try again.'],
+    excerptTryAgain: ['请重试。若仍失败，请保留草稿后刷新本页。', 'Try again. If it still fails, save any drafts and refresh this tab.'],
+    excerptRetained: ['已保留选区和样式，可直接重试。', 'You can retry with the same selection and style.'],
+    excerptRepeated: ['重试仍失败。请先保留草稿，刷新当前页后重新选择原文。', 'Retry failed. Save any drafts, refresh this tab, then select the text again.'],
+    retryExcerpt: ['重试', 'Retry'],
+    retryRemoval: ['重试删除', 'Retry removal'],
+    excerptOffline: ['已断开', 'Disconnected'],
+    refreshStorage: ['请刷新页面以恢复目录缓存和摘记', 'Refresh this tab to restore the outline cache and excerpts.'],
+    excerptDeleteError: ['摘记删除失败', 'Excerpt not removed'],
     excerpts: ['摘记', 'Excerpts'],
     prompts: ['提问', 'Prompts'],
     searchExcerpts: ['搜索提问或摘记', 'Search prompts or excerpts'],
@@ -151,5 +171,10 @@
     if (typeof message === 'function') return message(value);
     return value === undefined ? message : message.replace('{}', () => value);
   }
-  globalThis.RefinedChatGPTI18n = Object.freeze({get locale() { return locale; }, t});
+  function excerptFailure(error,operation,fallback = 'excerptTryAgain') {
+    const reason = globalThis.RefinedChatGPTContext.storageFailure(error) || fallback;
+    const title = t(operation), detail = t(reason);
+    return {title,detail,message:title + (locale === 'en' ? '. ' : '。') + detail,disconnected:reason === 'excerptDisconnected'};
+  }
+  globalThis.RefinedChatGPTI18n = Object.freeze({get locale() { return locale; }, t, excerptFailure});
 })();

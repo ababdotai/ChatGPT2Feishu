@@ -100,7 +100,7 @@ button[data-refined-chatgpt-figure][aria-pressed=true] svg { fill: currentColor;
 button[data-refined-chatgpt-figure]:focus-visible { outline: 2px solid currentColor; }
 [data-refined-figure-anchor] { anchor-name: --refined-figure; }
 button[data-refined-chatgpt-figure=overlay] {
-  position: absolute;
+  position: fixed;
   position-anchor: --refined-figure;
   position-visibility: anchors-visible;
   inset: calc(anchor(top) + 8px) calc(anchor(right) + 8px) auto auto;
@@ -108,18 +108,71 @@ button[data-refined-chatgpt-figure=overlay] {
   background: light-dark(#fffffff2,#242424f2);
   box-shadow: 0 1px 6px #0002;
 }
-button[data-refined-chatgpt-figure]:is(:hover,:focus-visible,[data-figure-status])::after {
-  content: attr(aria-label);
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  border-radius: 999px;
+@supports (anchor-name: attr(data-refined-figure-anchor type(<custom-ident>))) {
+  [data-refined-figure-anchor] { anchor-name: attr(data-refined-figure-anchor type(<custom-ident>)); }
+  button[data-refined-chatgpt-figure=overlay] { position-anchor: attr(data-figure-anchor type(<custom-ident>)); }
+}
+button[data-refined-chatgpt-figure=overlay]:not([data-figure-kind=image],[data-figure-kind=diagram]) {
+  width: 28px;
+  height: 28px;
+  box-shadow: none;
+}
+button[data-refined-chatgpt-figure=overlay]:not([data-figure-kind=image],[data-figure-kind=diagram]) svg {
+  width: 17px;
+  height: 17px;
+}
+button[data-refined-chatgpt-figure=overlay]:is([data-figure-kind=formula],[data-figure-kind=audio]) {
+  inset: anchor(center) auto auto anchor(left);
+  transform: translate(-95%,-50%);
+}
+button[data-refined-chatgpt-figure=overlay][data-figure-kind=file] {
+  inset: anchor(center) auto auto anchor(right);
+  transform: translateY(-50%);
+}
+button[data-refined-chatgpt-figure=overlay]:is([data-figure-kind=table],[data-figure-kind=code]) {
+  inset: anchor(top) anchor(right) auto auto;
+}
+@media (hover:hover) {
+  [data-refined-figure-anchor]:not(:hover) + button[data-refined-chatgpt-figure=overlay][aria-pressed=false]:not(
+    :hover,:focus-visible,[data-figure-status],[data-figure-kind=image],[data-figure-kind=diagram]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+[data-refined-chatgpt-figure-tip][popover],
+[data-refined-chatgpt-excerpt-error][popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: max-content;
+  border: 0;
+  border-radius: 15px;
   background: #101010;
   color: white;
-  white-space: nowrap;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font: 500 14px/20px system-ui,sans-serif;
   padding: 5px 13px;
   pointer-events: none;
+  user-select: none;
 }
-button[data-refined-chatgpt-figure][data-figure-status]::after { content: attr(data-figure-status); }
+[data-refined-chatgpt-excerpt-error][popover] {
+  color-scheme: light dark;
+  width: 308px;
+  padding: 10px 14px;
+  border: 1px solid light-dark(#00000018,#ffffff22);
+  border-radius: 13px;
+  box-shadow: 0 4px 18px #00000014,0 1px 4px #0000000a;
+  text-align: start;
+  background: light-dark(#fff,#323234);
+  color: light-dark(#49494e,#ebebed);
+  font: 400 13px/1.5 system-ui,sans-serif;
+}
+[data-refined-chatgpt-excerpt-error] > strong {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: 600;
+  color: light-dark(#a43716,#ffb496);
+}

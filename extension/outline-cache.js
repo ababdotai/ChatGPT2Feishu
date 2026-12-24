@@ -1,10 +1,10 @@
 // 每个已保存的话题独占一个本地键。只序列化目录预览与定位所需字段。
 (() => {
   'use strict';
-  const storage = globalThis.chrome?.storage;
+  const {storage,incognito} = globalThis.RefinedChatGPTContext;
   const limit = 160;
   function keyFor(url,sideTab) {
-    if (!storage?.local || chrome.extension?.inIncognitoContext ||
+    if (!storage || incognito ||
         new URLSearchParams(url.search).get('temporary-chat') === 'true') return null;
     // 侧聊沿用主栏 URL。只有明确的会话标识才持久化，普通面板编号不能作为话题键。
     if (sideTab !== undefined) {
@@ -46,7 +46,7 @@
       const start = revision;
       state.loading = true;
       try {
-        const value = (await storage.local.get(key))[key];
+        const value = await storage.get(key);
         if (start === revision) receive(value);
         state.failed = false;
       } catch {
@@ -69,7 +69,7 @@
       if (json === last) return;
       last = json;
       try {
-        await storage.local.set({[key]:{rows}});
+        await storage.set({[key]:{rows}});
         if (!closed && last === json && state.count !== rows.length) {
           state.count = rows.length;
           notify();
@@ -96,11 +96,11 @@
       const start = revision;
       try {
         // 暂停只保留已写入的快照。恢复时先交给目录合并，避免用当前视口覆盖旧记录。
-        const rows = mode === 'clear' ? [] : readRows((await storage.local.get(key))[key]);
+        const rows = mode === 'clear' ? [] : readRows(await storage.get(key));
         if (closed || revision !== start) return;
         const value = mode === 'enable' ? {rows:rows.length ? rows : entries(items)}
           : rows.length ? {disabled:true, rows} : {disabled:true};
-        await storage.local.set({[key]:value});
+        await storage.set({[key]:value});
         if (revision === start) receive(value);
       } catch {
         state.failed = 'configure';
@@ -123,10 +123,10 @@
     }
     function close() {
       closed = true;
-      storage.onChanged?.removeListener(onChanged);
+      unwatch();
       flush();
     }
-    storage.onChanged?.addListener(onChanged);
+    const unwatch = storage.watch(onChanged);
     load();
     return Object.assign(state, {update, flush, configure, close, load});
   }

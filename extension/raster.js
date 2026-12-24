@@ -142,14 +142,20 @@
     return {src, width, height};
   }
 
-  async function formula(node, display) {
+  function preview(ctx) {
+    const data = ctx.canvas.toDataURL('image/webp', .8);
+    check(data.startsWith('data:image/webp;base64,') && data.length <= 65536);
+    return data;
+  }
+
+  async function formula(node, display, {thumbnail = false} = {}) {
     const math = node.matches('math') ? node : node.querySelector('math');
     if (!math) {
       // KaTeX 的根号等局部笔画也可能是 SVG，不能把单个笔画冒充完整公式。
       const visual = node.matches('svg,canvas,img') ? node :
         node.querySelector(':scope > svg:only-child,:scope > canvas:only-child,:scope > img:only-child,mjx-container > svg');
       check(visual);
-      return diagram(visual);
+      return diagram(visual,{thumbnail});
     }
     const tree = mathTree(math);
     check(tree.textContent.trim() && tree.querySelector('mi,mn,mo,mtext,ms'));
@@ -178,7 +184,7 @@
       crop.fillStyle = 'white';
       crop.fillRect(0, 0, width * 2, height * 2);
       crop.drawImage(ctx.canvas, 6 - left, 6 - top);
-      return png(crop, width, height);
+      return thumbnail ? preview(crop) : png(crop, width, height);
     }
     throw new Error('公式过大');
   }
@@ -218,11 +224,7 @@
       ctx.fillStyle = background;
       ctx.fillRect(0, 0, width, height);
     }
-    if (thumbnail) {
-      const preview = ctx.canvas.toDataURL('image/webp', .8);
-      check(preview.startsWith('data:image/webp;base64,') && preview.length <= 65536);
-      return preview;
-    }
+    if (thumbnail) return preview(ctx);
     return png(ctx, Math.min(w, width), Math.min(h, height));
   }
 
