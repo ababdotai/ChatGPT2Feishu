@@ -116,6 +116,7 @@
 
     copiedTeX: ['已复制 TeX，可粘贴到飞书 /eq 公式框', 'TeX copied. Paste it into a Feishu /eq field.'],
     copiedMarkdown: ['已复制 Markdown', 'Markdown copied'],
+    copiedLink: ['已复制网址，粘贴到飞书后可选择「显示为 → 卡片视图」', 'Link copied. In Feishu Docs, choose Display as → Card view after pasting.'],
     copied: ['已复制', 'Copied'],
     plainFallback: ['富文本写入失败，已改为纯文本', 'Rich text unavailable. Copied plain text instead.'],
     restore: ['请在原图处点「预览」恢复图表', 'Click Preview on the original diagram to restore it.'],

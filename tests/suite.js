@@ -274,6 +274,89 @@ async function runChecks() {
     eq(await api.write(out, {write(){throw Error();},writeText(text){written=text;}}),'text');
     eq(written,'先取$$x_i$$，再算$$\\frac{a}{b}$$。\n\n$$x^2$$');
   });
+  // 真实引用的站标是链接内的一张小图。替换为离线占位图，测试不请求任何来源。
+  const paper = 'https://arxiv.org/abs/1234.56789?utm_source=chatgpt.com';
+  const cite = (url=paper,label='arxiv.org') =>
+    '<span data-chatgpt-copy-reference="7" data-markdown-copy="contents"><span data-search-result-target>' +
+    '<a data-testid="chatgpt-citation" aria-label="'+label+': Example paper, '+url+'" href="'+url+'">' +
+    '<span><span><span><img width="12" height="12" alt=""></span><span class="source-label">'+label+'</span></span></span></a></span></span>';
+  test('飞书两种模式都将段末引用单列为可点击的完整网址，站标不进入图表流程', async () => {
+    put('<p>结论。'+cite()+'</p><p>下一段。</p>');
+    for (const mode of ['visual','editable']) {
+      let renders = 0;
+      const out = await api.convert(fixture,{mode,raster:{diagram(){renders++;throw Error();}}});
+      eq(renders,0);
+      eq(out.failed,0);
+      eq(out.pictures,0);
+      eq(out.missingSource,0);
+      assert(!out.png && !/<img|图表|无可用源文本/.test(out.html+out.text));
+      const doc = new DOMParser().parseFromString(out.html,'text/html');
+      eq([...doc.querySelectorAll('p')].map(p=>p.textContent).join('|'),'结论。|'+paper+'|下一段。');
+      eq(doc.querySelector('a').href,paper);
+      eq(out.text.trim().split(/\n+/).join('|'),'结论。|'+paper+'|下一段。');
+    }
+  });
+  test('Markdown 引用保留原网址，表格、句中和列表使用同一行的短链接', async () => {
+    const mark = '[arxiv.org]('+paper+')';
+    put('<p>结论。 '+cite()+'</p>');
+    eq((await api.convert(fixture,md)).text,'结论。 '+mark);
+    put('<table><tr><th>主题</th><th>说明</th></tr><tr><td>论文</td><td><p>方法 '+cite()+'</p></td></tr></table>'+
+      '<p>比较 '+cite()+' 和前文。</p><ul><li><p>论据 '+cite()+'</p></li></ul>');
+    const out = await api.convert(fixture,md);
+    assert(out.text.includes('| 论文 | 方法 '+mark+' |') && out.text.includes('比较 '+mark+' 和前文。'));
+    assert(out.text.endsWith('- 论据 '+mark) && !/图表|<br>/.test(out.text));
+    for (const mode of ['editable','visual']) {
+      const rich = await api.convert(fixture,{mode});
+      const doc = new DOMParser().parseFromString(rich.html,'text/html');
+      eq(doc.querySelector('tr:last-child td:last-child').textContent,'方法 arxiv.org');
+      eq(doc.querySelector('li').textContent,'论据 arxiv.org');
+      eq(doc.querySelectorAll('a').length,3);
+      assert(!/图表|<img|无可用源文本/.test(rich.html+rich.text));
+    }
+  });
+  test('单独复制链接给飞书时写入纯网址，裁剪选区不泄漏其他来源', async () => {
+    const other = 'https://example.invalid/read?a=1&b=2#part';
+    put('<p>正文 '+cite()+cite(other,'Example')+'</p>');
+    const [one,two] = fixture.querySelectorAll('a');
+    const sel = document.createRange();
+    sel.selectNode(one);
+    for (const mode of ['visual','editable']) {
+      let pasted;
+      const out = await api.convert(fixture,{mode,range:sel});
+      assert(out.linkOnly && !out.html);
+      await api.write(out,{writeText:v=>{pasted=v;}});
+      eq(pasted,paper);
+    }
+    const name = two.querySelector('.source-label').firstChild;
+    const part = range(name,0,name,3);
+    eq((await api.convert(fixture,{...md,range:part})).text,'[Exa]('+other+')');
+    const full = await api.convert(fixture);
+    const doc = new DOMParser().parseFromString(full.html,'text/html');
+    eq([...doc.querySelectorAll('a')].map(a=>a.textContent).join(' '),paper+' '+other);
+    assert(full.html.includes('a=1&amp;b=2#part'));
+    eq((await api.convert(fixture,md)).text,'正文 [arxiv.org]('+paper+') [Example]('+other+')');
+  });
+  test('折叠来源只使用实际链接地址，隐藏内容和提示中的网址不进入复制结果', async () => {
+    put('<p>证据'+cite()+'</p>');
+    const anchor = fixture.querySelector('a');
+    anchor.querySelector('.source-label').innerHTML += '<span hidden>秘密</span><span>+1</span>';
+    anchor.ariaLabel = 'Source, https://example.invalid/WRONG, and 1 more';
+    eq((await api.convert(fixture,md)).text,'证据 [arxiv.org]('+paper+')');
+    const out = await api.convert(fixture);
+    assert(!/秘密|WRONG|\+1/.test(out.html+out.text));
+  });
+  test('其他来源的站标、隐藏标签和危险链接不污染结果，真实配图仍转图', async () => {
+    put('<p><a href="https://example.invalid"><img width="16" height="16" alt="">Example</a> '+
+        '<a href="https://example.invalid/news"><svg width="12" height="12" role="img"></svg>News</a></p>'+
+        '<p>'+cite('javascript:alert(1)','JS')+cite('https://user:pwd@example.invalid','Private')+'</p>'+
+        '<a href="https://example.invalid/view"><img width="320" height="180" alt="figure"></a>');
+    const widths = [];
+    const out = await api.convert(fixture,{raster:{diagram(el){widths.push(el.getAttribute('width'));return {src:'data:image/png;base64,AA==',width:320,height:180};}}});
+    eq(widths.join(','),'320');
+    eq(out.pictures,1);
+    assert(out.html.includes('>Example</a>') && out.html.includes('>News</a>') && out.html.includes('alt='));
+    assert(!/javascript:|user:pwd|图表未转换/.test(out.html+out.text));
+  });
   test('标题、段落、链接、行内代码、列表、表格', async () => {
     put('<h3>标题</h3><p>说明 <a href="https://example.invalid/x?a=1&amp;b=2">链接</a> 和 <code>1 &lt; 2</code><br>换行</p><ol start="3"><li>甲<ul><li>乙</li></ul></li></ol><table><thead><tr><th>项</th><th>值</th></tr></thead><tbody><tr><td>n</td><td>1</td></tr></tbody></table>');
     const {html, text} = await api.convert(fixture);

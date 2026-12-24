@@ -6,6 +6,7 @@
   const mermaidSelector = '.mermaid,[data-mermaid-source],[data-type="mermaid"],[data-chatgpt-mermaid-preview],[data-mermaid-render-status]';
   const chartSelector = mermaidSelector + ',[data-diagram-source],[data-type="diagram"]';
   const chartOptions = 'button:is([aria-label="图表选项"],[aria-label="圖表選項"],[aria-label="Diagram options" i],[aria-label="Chart options" i])';
+  const citationSelector = '[data-testid="chatgpt-citation"],[data-chatgpt-copy-reference],[data-testid="webpage-citation-pill"],[data-testid="citation-pill"]';
   const codePanelSelector = '[data-code-block],[data-markdown-copy="code-block"]';
   const codeContainerSelector = codePanelSelector + ',[data-chatgpt-copy-code],[data-code-block-source]';
   const maxImages = 40;
@@ -195,6 +196,36 @@
     }
   }
 
+  // 引用标签里的 favicon 只是装饰。只读可见文字和经过校验的 href，不从提示文字推断链接。
+  function citation(el, range) {
+    const href = link(el);
+    const selected = literal(el, range).trim();
+    if (!href) return selected ? {kind:'text', text:selected} : null;
+    const partial = range && selected !== literal(el, null).trim();
+    if (partial && !selected) return null;
+    // 「+1」等计数打开的是来源面板，当前链接只代表其中一个来源。
+    const label = partial ? selected : selected.replace(/\s*\+\s*\d+$/, '') || new URL(href).hostname;
+    return {kind:'a', href, citation:!partial, children:[{kind:'text', text:label}]};
+  }
+
+  function linkIcon(el) {
+    const anchor = el.closest('a[href]');
+    if (!anchor || el.matches(chartSelector) || el.hasAttribute('aria-roledescription')) return false;
+    const {width,height} = el.getBoundingClientRect();
+    const favicon = el.matches('img[src*="/favicon" i],img[class*="favicon" i]');
+    return (favicon || (width <= 32 && height <= 32)) && !!literal(anchor,null).trim();
+  }
+
+  const whitespace = item => item.kind === 'text' && !item.text.trim();
+  function soleCitation(item) {
+    while (['div','section','article','p','span'].includes(item.kind)) {
+      const children = item.children.filter(child => !whitespace(child));
+      if (children.length !== 1) return null;
+      item = children[0];
+    }
+    return item.citation ? item.href : null;
+  }
+
   function codeLanguage(...nodes) {
     for (const node of nodes) {
       const lang = node?.getAttribute('data-language') || '';
@@ -266,6 +297,7 @@
     }
     if (el.nodeType !== Node.ELEMENT_NODE || !visible(el)) return null;
     const tag = el.localName;
+    if (tag === 'a' && el.closest(citationSelector)) return citation(el,range);
     if (el.matches(codeContainerSelector) && !el.querySelector(codePanelSelector)) {
       const editor = el.querySelector('.cm-content');
       if (editor?.querySelector('.cm-line,.cm-gap')) return editorCode(el, editor, range);
@@ -294,6 +326,7 @@
       return item;
     }
     if (el.matches(chartSelector + ',svg,canvas,img')) {
+      if (el.matches('svg,canvas,img') && linkIcon(el)) return null;
       const node = chartVisual(el);
       if (node === el && tag === 'svg' && !el.matches('[role="img"],[aria-roledescription], [viewBox][id^="mermaid"]')) {
         const {width, height} = el.getBoundingClientRect();
@@ -307,11 +340,16 @@
     const children = [];
     for (const child of el.childNodes) {
       const item = collect(child, range, media);
-      if (item) children.push(item);
+      if (!item) continue;
+      if (item.kind === 'span' && item.children.some(part => part.citation)) children.push(...item.children);
+      else children.push(item);
     }
     if (!children.length && !['th', 'td'].includes(tag)) return null;
     const item = {kind: tag, children};
     if (tag === 'a') item.href = link(el);
+    if (tag === 'p' && children.findLast(child => !whitespace(child))?.citation && !el.closest('td,th,li,blockquote')) {
+      item.referencesAt = children.findLastIndex(child => !child.citation && !whitespace(child)) + 1;
+    }
     if (tag === 'ol') {
       const first = Array.from(el.children).filter(li => li.localName === 'li').findIndex(li => inside(li, range));
       item.start = number(el.getAttribute('start'), 1) + Math.max(first, 0);
@@ -398,6 +436,10 @@
       if (!part.html && !part.text) continue;
       if (part.html === ' ' && (block || parts[i+1]?.block)) continue;
       if (text && (block || part.block)) text += separator;
+      else if (text && part.citation && !/[\s(（【「]$/.test(text)) {
+        html += ' ';
+        text += ' ';
+      }
       html += part.html;
       text += part.text;
       block = part.block;
@@ -497,6 +539,17 @@
     if (tag === 'code') return code(item, md);
     if (tag === 'br') return result('<br>', md ? '  \n' : '\n');
     if (tag === 'hr') return result('<hr>', '---', true);
+    // 飞书的网页卡片由编辑器生成。段末网址独立成段，句中、列表和表格仍保留短链接。
+    if (item.referencesAt !== undefined && (mode === 'visual' || mode === 'editable')) {
+      const before = item.children.slice(0,item.referencesAt);
+      const parts = before.length ? [emit({kind:'p',children:before},mode,tables)] : [];
+      for (const ref of item.children.slice(item.referencesAt)) {
+        if (!ref.citation) continue;
+        const url = escape(ref.href);
+        parts.push(result(`<p><a href="${url}">${url}</a></p>`,ref.href,true));
+      }
+      return join(parts);
+    }
     const layout = tag === 'table' && (mode === 'visual' || mode === 'editable') && tableLayout(item,tables);
     const children = item.children.map(child => emit(child, mode, tables));
     if (layout) {
@@ -523,8 +576,10 @@
     const body = join(children, compact ? '\n' : '\n\n');
     if (tag === 'a' && item.href) {
       const target = item.href.replace(/\(/g, '%28').replace(/\)/g, '%29');
-      return result(`<a href="${escape(item.href)}">${body.html}</a>`,
+      const anchor = result(`<a href="${escape(item.href)}">${body.html}</a>`,
         md ? `[${body.text}](${target})` : body.text === item.href ? body.text : `${body.text} (${item.href})`);
+      anchor.citation = item.citation;
+      return anchor;
     }
     if (inline.has(tag)) {
       const mark = md ? ({b:'**',strong:'**',i:'*',em:'*',del:'~~',s:'~~'})[tag] || '' : '';
@@ -580,6 +635,10 @@
     const media = [];
     const tree = collect(reply, range, media);
     if (!tree) throw new CopyError(t('empty'));
+    if (mode === 'visual' || mode === 'editable') {
+      const url = soleCitation(tree);
+      if (url) return {mode,text:url,linkOnly:true};
+    }
     const formulas = media.filter(item => item.kind === 'math');
     if (mode === 'tex') {
       if (formulas.length !== 1 || !formulas[0].tex) throw new CopyError(t('selectFormula'));

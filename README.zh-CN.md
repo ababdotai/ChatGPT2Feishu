@@ -6,7 +6,7 @@
   左侧跳章节，右侧找提问和摘记。选中一段或整条回答，复制到 Markdown 或飞书。</p>
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong>　
-  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.7.0/Refined-ChatGPT-v0.7.0.zip">下载 Chrome 扩展 v0.7.0</a> ·
+  <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.7.1/Refined-ChatGPT-v0.7.1.zip">下载 Chrome 扩展 v0.7.1</a> ·
   <a href="#安装">安装</a> ·
   <a href="https://github.com/ababdotai/Refined-ChatGPT/releases/latest">更新说明</a>
 </p>
@@ -79,6 +79,8 @@
 
 在**飞书复制菜单**里，点选项文字只用一次，勾选右侧复选框可设为默认。复制整条回答时，扩展可能短暂切到 Mermaid 源码视图，再恢复预览。飞书最终如何识别源码取决于粘贴环境，原生公式和图表的可编辑性尚未验证。
 
+**复制带引用的回答**时，Markdown 保留可点击的来源链接。两种飞书模式都会把正文段末的引用网址单独放一行，句中、列表和表格里仍显示简短链接。想要网页卡片，可以单独选中引用，点「复制到飞书」取得纯网址。粘贴后在飞书中选择[显示为 → 卡片视图](https://www.feishu.cn/hc/zh-CN/articles/024005464952-在文档中插入网页链接)，可用视图取决于飞书和来源网站。
+
 长回答中的 Mermaid 图表可能还没加载。「公式和图表转为图片」会短暂滚动到图表，等预览加载后回到原位。中途手动滚动会停止补载。未能转成图片时，扩展会在原处保留可用源码或给出提示。
 
 <details>
@@ -92,11 +94,11 @@
 
 ## 安装
 
-1. 下载 [Refined-ChatGPT-v0.7.0.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.7.0/Refined-ChatGPT-v0.7.0.zip) 并解压。
+1. 下载 [Refined-ChatGPT-v0.7.1.zip](https://github.com/ababdotai/Refined-ChatGPT/releases/download/v0.7.1/Refined-ChatGPT-v0.7.1.zip) 并解压。
 2. 在 Chrome 打开 `chrome://extensions`，开启「开发者模式」，点「加载已解压的扩展程序」，选择含有 `manifest.json` 的文件夹。
 3. 刷新 ChatGPT，打开一段对话。控件根据 Chrome 界面语言自动显示简体中文或英文，支持浅色和深色主题。
 
-想先试试？下载并解压[源码包](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.7.0.zip)，用 Chrome 打开 [tests/outline.html](tests/outline.html) 体验目录和划线，或打开 [tests/index.html](tests/index.html) 对照复制结果。离线演示不会改动系统剪贴板。
+想先试试？下载并解压[源码包](https://github.com/ababdotai/Refined-ChatGPT/archive/refs/tags/v0.7.1.zip)，用 Chrome 打开 [tests/outline.html](tests/outline.html) 体验目录和划线，或打开 [tests/index.html](tests/index.html) 对照复制结果。离线演示不会改动系统剪贴板。
 
 ## 隐私与本地数据
 

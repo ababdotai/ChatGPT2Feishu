@@ -50,6 +50,7 @@
 
   function report(output, kind) {
     if (output.mode === 'tex') return t('copiedTeX');
+    if (output.linkOnly) return t('copiedLink');
     const notes = [t(output.mode === 'markdown' ? 'copiedMarkdown' :
       kind === 'text' ? 'plainFallback' : 'copied')];
     if (output.restoreFailed) notes.push(t('restore'));

@@ -107,6 +107,7 @@ export async function checkTurns(send, manifest) {
   console.log('PASS 模拟扩展存储，读取本地偏好、仅保存模式名、跨页同步、无效值恢复编辑优先');
   const md = await click('rowA','复制为 Markdown',1);
   assert.match(md.text,/## Alpha/);
+  assert.ok(md.text.includes('研究结果。 [example.invalid](https://example.invalid/paper)'));
   assert.match(md.text,/\$x\^2\$/);
   assert.ok(md.text.includes('处理样本') && md.text.includes('未取得 Mermaid 源码') && !md.text.includes('base64'));
   assert.doesNotMatch(md.text,/<svg|<style|feDropShadow|图表未转换|\.bar\{/);
@@ -115,11 +116,12 @@ export async function checkTurns(send, manifest) {
   const rich = await click('rowA','复制到飞书',2);
   assert.equal(rich.html.split('<img ').length-1,1);
   assert.ok(rich.html.includes('公式 x²'));
+  assert.ok(rich.html.includes('<p>研究结果。</p><p><a href="https://example.invalid/paper">https://example.invalid/paper</a></p>'));
   assert.ok(rich.text.includes('处理样本') && rich.html.includes('data:image/png;base64,'));
   assert.match(rich.html,/<pre><code class="language-python">def f\(n\):\n\n    return n \+ 1/);
   assert.doesNotMatch(rich.html,/USER|Beta|<svg|<style|反馈|运行代码/);
   assert.equal((await click('rowB','复制到飞书',3)).text,'Beta');
-  console.log('PASS 隔离环境下通过布局定位并点击两个按钮，只复制本轮正文，保留公式、Python 和图表');
+  console.log('PASS 隔离环境下通过布局定位并点击两个按钮，只复制本轮正文，保留引用、公式、Python 和图表');
 
   await evalJS(`document.querySelector('#rowA').replaceWith(document.querySelector('#rowA').cloneNode(false));
     document.querySelector('#rowA').append(document.createElement('button'),document.createElement('button')); void 0`);
